@@ -62,7 +62,7 @@ export class Tanda {
     for (const j of p.todos) j.pose = null;
     s.p.set(xs - 2.8, 0, -1.2); s.yaw = Math.atan2(2.8, 1.2); s.mira = b.p;
     k.p.set(L / 2 - 0.25, 0, 0); k.yaw = -Math.PI / 2; k.mira = b.p;
-    p.activo = s; p.foco = s;
+    p.activo = s; p.foco = s; this.reticula.visible = false;
     this.fase = 'anuncio'; this.t = 0; this.apunta = 0; this.buzo = 0; this.carga = null; this.poste = false; this.tLinea = null;
     this.ev.emitir('penalPrepara', { equipo: eq, tirador: s, numero: n + 1, guion: g });
   }

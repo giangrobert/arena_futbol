@@ -17,7 +17,7 @@
   kbd { font: 700 11px system-ui, sans-serif; padding: 1px 5px; border-radius: 4px; background: rgba(255,255,255,.14); border: 1px solid var(--borde); }
 
   /* Marcador PJG System */
-  .marcador { position: absolute; top: 14px; left: 14px; min-width: 300px; background: var(--vidrio); border: 1px solid var(--borde); border-radius: 10px; overflow: hidden; backdrop-filter: blur(6px); transition: box-shadow .3s; }
+  .marcador { position: absolute; top: 14px; left: 14px; min-width: 300px; max-width: 340px; background: var(--vidrio); border: 1px solid var(--borde); border-radius: 10px; overflow: hidden; backdrop-filter: blur(6px); transition: box-shadow .3s; }
   .marcador.gol { box-shadow: 0 0 0 3px var(--oro), 0 0 40px rgba(242,193,78,.55); }
   .pjg { background: var(--oro); color: #0b1220; font: 900 12px var(--titulo); letter-spacing: .22em; padding: 3px 12px; }
   .fila { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-weight: 800; letter-spacing: .03em; }
@@ -31,9 +31,9 @@
   .penales i.si { background: var(--lima); border-color: var(--lima); }
   .penales i.no { background: var(--rojo); border-color: var(--rojo); }
   .anuncio-gol { max-height: 0; overflow: hidden; transition: max-height .35s; background: linear-gradient(90deg, #f2c14e, #ffdf7e); color: #0b1220; }
-  .anuncio-gol.visible { max-height: 70px; }
+  .anuncio-gol.visible { max-height: 90px; }
   .anuncio-gol span { display: block; font: 800 10px system-ui; letter-spacing: .2em; padding: 6px 12px 0; }
-  .anuncio-gol b { display: block; font: 900 22px var(--titulo); padding: 0 12px 6px; letter-spacing: .03em; }
+  .anuncio-gol b { display: block; font: 900 19px/1.1 var(--titulo); padding: 0 12px 6px; letter-spacing: .03em; }
 
   .estado { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
   .marco-pip { position: absolute; border: 2px solid rgba(255,255,255,.85); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
@@ -49,7 +49,7 @@
   .ayuda.oculta { display: none; }
 
   /* Anuncio del penal: Pragmatic y Holistec */
-  .penal-banner { position: absolute; left: 50%; top: 13%; transform: translate(-50%, -20px) scale(.96); opacity: 0; transition: all .35s cubic-bezier(.2,.9,.3,1.2); text-align: center; padding: 14px 30px 16px; background: linear-gradient(135deg, rgba(10,16,28,.92), rgba(23,35,60,.92)); border: 1px solid rgba(255,255,255,.2); border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+  .penal-banner { position: absolute; left: 50%; top: 64px; transform: translate(-50%, -20px) scale(.96); opacity: 0; transition: all .35s cubic-bezier(.2,.9,.3,1.2); text-align: center; padding: 14px 30px 16px; background: linear-gradient(135deg, rgba(10,16,28,.92), rgba(23,35,60,.92)); border: 1px solid rgba(255,255,255,.2); border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
   .penal-banner.visible { opacity: 1; transform: translate(-50%, 0) scale(1); }
   .penal-banner small { display: block; font: 800 11px system-ui; letter-spacing: .28em; color: #9fb0c8; }
   .penal-banner .marcas { display: flex; align-items: center; gap: 14px; justify-content: center; margin: 6px 0 4px; }
@@ -60,7 +60,7 @@
   .penal-banner b { font: 700 15px system-ui; color: var(--oro); }
 
   /* Panel Benchips */
-  .benchips { position: absolute; right: 14px; bottom: 70px; width: 290px; background: var(--vidrio); border: 1px solid var(--borde); border-radius: 12px; overflow: hidden; transform: translateX(330px); transition: transform .4s; backdrop-filter: blur(6px); }
+  .benchips { position: absolute; left: 14px; bottom: 64px; width: 290px; background: var(--vidrio); border: 1px solid var(--borde); border-radius: 12px; overflow: hidden; transform: translateX(-330px); transition: transform .4s; backdrop-filter: blur(6px); }
   .benchips.visible { transform: none; }
   .benchips header { display: flex; align-items: baseline; gap: 8px; padding: 8px 12px; background: #ffb703; color: #1d1d1d; }
   .benchips header b { font: 900 20px var(--titulo); letter-spacing: .05em; }
@@ -123,7 +123,7 @@
   .compartir video { width: 100%; border-radius: 8px; margin: 8px 0; background: #000; }
   .compartir p { margin: 0 0 8px; font-size: 13px; }
   .compartir .acciones { margin-top: 6px; gap: 6px; }
-  .compartir .btn { font-size: 14px; padding: 8px 12px; background: #1d1d1d; color: #ffb703; }
+  .compartir .btn { text-decoration: none; font-size: 14px; padding: 8px 12px; background: #1d1d1d; color: #ffb703; }
   .compartir .btn.sec { background: rgba(0,0,0,.12); color: #1d1d1d; border-color: rgba(0,0,0,.2); }
   .cargando { position: fixed; inset: 0; display: grid; place-items: center; background: #0b1220; font: 900 32px var(--titulo); color: var(--oro); letter-spacing: .05em; z-index: 9; }
   @media (max-width: 900px) { .modos { grid-template-columns: 1fr 1fr; } .opciones { grid-template-columns: 1fr 1fr; } .llave { grid-template-columns: 1fr 1fr; } .benchips { width: 240px; } }

@@ -13,8 +13,8 @@ createServer(async (req, res) => {
   if (ruta.endsWith('/')) ruta += 'index.html';
   const archivo = normalize(join(raiz, ruta));
   if (!archivo.startsWith(raiz)) return res.writeHead(403).end();
-  try {
-    res.writeHead(200, { 'Content-Type': tipos[extname(archivo)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
-    res.end(await readFile(archivo));
-  } catch { res.writeHead(404).end('No encontrado'); }
+  let datos;
+  try { datos = await readFile(archivo); } catch { return res.writeHead(404).end('No encontrado'); }
+  res.writeHead(200, { 'Content-Type': tipos[extname(archivo)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+  res.end(datos);
 }).listen(puerto, () => console.log(`Copa Arena en http://localhost:${puerto}`));

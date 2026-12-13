@@ -273,7 +273,7 @@ eventos.on('penal', ({ registro, tiros, guion }) => {
     narrador.decir('atajada', guion ? '¡Se fue por arriba! ¡Se fue por arriba! ¡Brasil es campeón del mundo!' : registro.resultado === 'ATAJADO' ? '¡Lo ataja! ¡Qué arquero!' : registro.resultado === 'POR ARRIBA' ? '¡Se fue por arriba!' : '¡Afuera!', true);
   }
   if (guion) { director.tomar('rostro', 4.5); setTimeout(() => director.tomar('grua', 6), 4500); }
-  setTimeout(() => grabador.terminar(registro), 2200);
+  setTimeout(() => grabador.terminar(registro), 500);
 });
 
 // ---------------------------------------------------------------- controles

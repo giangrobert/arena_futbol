@@ -14,7 +14,7 @@ export function crearGrabador({ renderer, partido }) {
 
   function empezar() {
     if (!soportado || !tipo) return;
-    if (rec && rec.state !== 'inactive') { rec.onstop = null; rec.stop(); }
+    if (rec && rec.state !== 'inactive') { if (!placa) rec.onstop = null; rec.stop(); }   // si ya tenía la placa del gol, se cierra y se muestra
     trozos = []; placa = null; activo = true;
     rec = new MediaRecorder(cv.captureStream(30), { mimeType: tipo, videoBitsPerSecond: 5e6 });
     rec.ondataavailable = (e) => e.data.size && trozos.push(e.data);
@@ -26,7 +26,8 @@ export function crearGrabador({ renderer, partido }) {
     const mio = registro.equipo === partido.usuario && !partido.autopiloto;
     if (!registro.gol || !mio) { activo = false; rec.onstop = null; rec.stop(); return; }
     placa = registro; tFin = performance.now() + 1800;          // 1,8 s más con la placa del gol
-    rec.onstop = () => mostrar(new Blob(trozos, { type: tipo.split(';')[0] }), registro);
+    const mios = trozos;
+    rec.onstop = () => mostrar(new Blob(mios, { type: tipo.split(';')[0] }), registro);
   }
 
   // Se llama justo después de dibujar el 3D, en el mismo cuadro
