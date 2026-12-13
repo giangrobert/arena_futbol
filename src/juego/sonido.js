@@ -139,6 +139,10 @@ export function crearSonido() {
     g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
     g.linearRampToValueAtTime(vol, t + 0.25); g.linearRampToValueAtTime(0.05, t + seg);
   };
+  // Salida para grabar: el mismo sonido que se oye, como pista de audio para el video del gol
+  let salida = null;
+  s.flujo = () => { if (!ctx) return null; if (!salida) { salida = ctx.createMediaStreamDestination(); maestro.connect(salida); } return salida.stream; };
+
   // Megafonía: el relato suena por los parlantes del estadio: comprimido, con presencia,
   // un eco que rebota en la tribuna de enfrente y la reverberación larga del estadio
   let sala = null;

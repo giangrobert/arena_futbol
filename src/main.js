@@ -44,7 +44,7 @@ const arbitro = crearArbitro(escena, partido);
 const director = new Director(renderer, escena);
 const hud = crearHud(document.getElementById('hud'), { partido, director, eventos });
 const entrada = crearEntrada();
-const grabador = crearGrabador({ renderer, partido, eventos });
+const grabador = crearGrabador({ renderer, partido, eventos, sonido });
 const ajustar = () => renderer.setSize(innerWidth, innerHeight);
 addEventListener('resize', ajustar); ajustar();
 

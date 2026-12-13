@@ -11,7 +11,7 @@ const TEXTO = () => `¡GOL BENCHIPS! ⚽ Mi penal en el videojuego de fútbol qu
 📚 Aprende aquí: https://jmd-learn.online
 #GolBenchips #HackathonJMD #JMDLearning`;
 
-export function crearGrabador({ renderer, partido }) {
+export function crearGrabador({ renderer, partido, sonido }) {
   const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720;
   const c = cv.getContext('2d');
   const caja = document.getElementById('compartir');
@@ -19,13 +19,15 @@ export function crearGrabador({ renderer, partido }) {
   // La calidad ajusta el tamaño y los cuadros por segundo del video (en PC modestas, más liviano)
   function calidad(w, h, f) { if (!activo) { cv.width = w; cv.height = h; } fps = f; }
   const soportado = typeof MediaRecorder !== 'undefined' && !!cv.captureStream;
-  const tipo = soportado ? ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find((t) => MediaRecorder.isTypeSupported(t)) : null;
+  const tipo = soportado ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)) : null;
 
   function empezar() {
     if (!soportado || !tipo) return;
     if (rec && rec.state !== 'inactive') { if (!placa) rec.onstop = null; rec.stop(); }   // si ya tenía la placa del gol, se cierra y se muestra
     trozos = []; placa = null; activo = true;
-    rec = new MediaRecorder(cv.captureStream(fps), { mimeType: tipo, videoBitsPerSecond: cv.width > 900 ? 5e6 : 2.5e6 });
+    const flujo = cv.captureStream(fps), pista = sonido?.flujo?.()?.getAudioTracks()[0];   // el video lleva el sonido del juego: relato, tribuna y música
+    if (pista) flujo.addTrack(pista);
+    rec = new MediaRecorder(flujo, { mimeType: tipo, videoBitsPerSecond: cv.width > 900 ? 4e6 : 2.2e6, audioBitsPerSecond: 128000 });
     rec.ondataavailable = (e) => e.data.size && trozos.push(e.data);
     rec.start(250);
   }
@@ -34,7 +36,7 @@ export function crearGrabador({ renderer, partido }) {
     if (!activo || !rec) return;
     const mio = registro.equipo === partido.usuario && !partido.autopiloto;
     if (!registro.gol || !mio) { activo = false; rec.onstop = null; rec.stop(); return; }
-    placa = registro; tFin = performance.now() + 1800;          // 1,8 s más con la placa del gol
+    placa = registro; tFin = performance.now() + 3200;          // 3,2 s más con la placa del gol: entra completo el grito «¡Gol Benchips!»
     const mios = trozos;
     rec.onstop = () => mostrar(new Blob(mios, { type: tipo.split(';')[0] }), registro);
   }
@@ -75,10 +77,11 @@ export function crearGrabador({ renderer, partido }) {
     const url = URL.createObjectURL(blob), ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
     const archivo = new File([blob], `gol-benchips-${Date.now()}.${ext}`, { type: blob.type });
     const t = encodeURIComponent(texto);
-    caja.innerHTML = `<b>¡Gol Benchips!</b><video src="${url}" autoplay loop muted playsinline></video>
+    caja.innerHTML = `<b>¡Gol Benchips!</b><video src="${url}" autoplay loop muted playsinline controls></video>
       <p style="white-space:pre-line">${texto.replace(/</g, '&lt;')}</p>
       <div class="acciones">
         <button class="btn" id="gbCompartir">Compartir</button>
+        <button class="btn" id="gbFacebook" style="background:#1877f2;color:#fff">Facebook</button>
         <a class="btn sec" id="gbBajar" href="${url}" download="${archivo.name}">Descargar</a>
         <button class="btn sec" id="gbCopiar">Copiar texto</button>
         <a class="btn sec" href="https://wa.me/?text=${t}" target="_blank" rel="noopener">WhatsApp</a>
@@ -92,6 +95,21 @@ export function crearGrabador({ renderer, partido }) {
         else if (navigator.share) await navigator.share({ text: texto, title: '¡Gol Benchips!' });
         else { caja.querySelector('#gbBajar').click(); await navigator.clipboard?.writeText(texto); }
       } catch { /* el usuario canceló */ }
+    };
+    // Facebook directo: en el celular abre la hoja de compartir con el video listo (se elige Facebook y se publica);
+    // en la PC, Facebook no deja que una página suba un video por ti: se descarga el MP4, se copia el texto y se abre la publicación con el enlace del juego.
+    caja.querySelector('#gbFacebook').onclick = async () => {
+      const movil = /Android|iPhone|iPad/i.test(navigator.userAgent);
+      try {
+        if (movil && navigator.canShare?.({ files: [archivo] })) { await navigator.share({ files: [archivo], text: texto, title: '¡Gol Benchips!' }); return; }
+      } catch { return; }
+      const fb = window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(ENLACE)}&hashtag=${encodeURIComponent('#GolBenchips')}`, '_blank', 'noopener,width=640,height=620');
+      caja.querySelector('#gbBajar').click();
+      navigator.clipboard?.writeText(texto).catch(() => {});
+      let nota = caja.querySelector('.gb-nota');
+      if (!nota) { nota = document.createElement('p'); nota.className = 'gb-nota'; nota.style.cssText = 'font-size:12px;font-weight:700;margin:6px 0 0'; caja.append(nota); }
+      nota.textContent = 'Se abrió Facebook, se descargó tu video MP4 y el texto ya está copiado: pégalo y adjunta el video.';
+      if (!fb) nota.textContent += ' (Permite las ventanas emergentes si no se abrió.)';
     };
     caja.querySelector('#gbCopiar').onclick = () => navigator.clipboard?.writeText(texto);
     caja.querySelector('#gbCerrar').onclick = () => caja.classList.remove('visible');
