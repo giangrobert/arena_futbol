@@ -18,11 +18,11 @@ export function crearClima({ escena, renderer, sol, hemi, sonido }) {
     env: escena.environmentIntensity, niebla: escena.fog.color.clone(), cerca: escena.fog.near, lejos: escena.fog.far,
     exp: renderer.toneMappingExposure, rodadura: BALON.rodadura, rebote: BALON.rebote, rugosidad: cesped?.material.roughness ?? 0.92,
   };
-  const frio = new THREE.Color('#b9c6d4'), gris = new THREE.Color('#6c7883'), cieloGris = new THREE.Color('#9aa6b2');
+  const frio = new THREE.Color('#c9d4e0'), gris = new THREE.Color('#8a96a2'), cieloGris = new THREE.Color('#b4bfca');
 
   // Bóveda de nubes: tapa el cielo de sol cuando llueve
   const nubes = new THREE.Mesh(new THREE.SphereGeometry(1150, 32, 16),
-    new THREE.MeshBasicMaterial({ color: '#59636d', side: THREE.BackSide, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+    new THREE.MeshBasicMaterial({ color: '#7a858f', side: THREE.BackSide, transparent: true, opacity: 0, fog: false, depthWrite: false }));
   nubes.renderOrder = -1;
   escena.add(nubes);
 
@@ -48,14 +48,14 @@ export function crearClima({ escena, renderer, sol, hemi, sonido }) {
 
   function aplicar() {
     const t = c.nivel, s = t * t * (3 - 2 * t);
-    sol.intensity = mezcla(base.sol, base.sol * 0.22, s);
+    sol.intensity = mezcla(base.sol, base.sol * 0.45, s);
     sol.color.copy(base.solColor).lerp(frio, s);
-    hemi.intensity = mezcla(base.hemi, base.hemi * 1.6, s) + c.rayo * 4;
+    hemi.intensity = mezcla(base.hemi, base.hemi * 2.1, s) + c.rayo * 4;
     hemi.color.copy(base.hemiCielo).lerp(cieloGris, s);
     escena.environmentIntensity = mezcla(base.env, base.env * 0.55, s);
     escena.fog.color.copy(base.niebla).lerp(gris, s);
-    escena.fog.near = mezcla(base.cerca, 45, s); escena.fog.far = mezcla(base.lejos, 280, s);
-    renderer.toneMappingExposure = mezcla(base.exp, base.exp * 0.92, s) + c.rayo * 0.5;
+    escena.fog.near = mezcla(base.cerca, 70, s); escena.fog.far = mezcla(base.lejos, 340, s);
+    renderer.toneMappingExposure = mezcla(base.exp, base.exp * 1.05, s) + c.rayo * 0.5;
     nubes.material.opacity = Math.min(0.94, s * 1.1);
     gotas.material.opacity = 0.55 * s;
     gotas.visible = s > 0.01;

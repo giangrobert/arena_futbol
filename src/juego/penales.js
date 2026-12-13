@@ -76,6 +76,10 @@ export class Tanda {
     for (const j of p.todos) {
       j.enfriar = Math.max(0, j.enfriar - dt);
       if (j !== s && j !== k) { j.quiere.set(0, 0, 0); j.mira = b.p; }
+      if (this.fase === 'fin' && j.equipo === this.ganador && !j.arquero) {     // los campeones corren a abrazar a su arquero
+        const a = p.equipos[this.ganador][0], dx = a.p.x - j.p.x, dz = a.p.z - j.p.z, d = Math.hypot(dx, dz);
+        if (d > 1.3) { j.quiere.set((dx / d) * 6.5, 0, (dz / d) * 6.5); j.sprint = true; } else j.quiere.set(0, 0, 0);
+      }
     }
     if (!k.accion && this.fase !== 'resultado' && this.fase !== 'fin') {   // el arquero se mueve sobre la línea
       const tz = Math.sin(this.t * 2.1) * 0.35;
@@ -226,7 +230,6 @@ export class Tanda {
     p.ganadorPenales = gan;
     p.estado = 'final';
     for (const j of p.todos) j.pose = j.equipo === gan ? 'festejo' : 'triste';
-    for (const j of p.todos) if (j.equipo === gan && !j.arquero) j.quiere.set(0, 0, 0);
     this.ev.emitir('final', { marcador: [...p.marcador], penales: p.penales, ganador: gan });
   }
 }

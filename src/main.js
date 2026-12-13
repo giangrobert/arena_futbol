@@ -81,8 +81,8 @@ function empezarTanda({ local, visita, previos = null, guion = null, primero = 0
 }
 
 function iniciarTanda({ previos = null, guion = null, primero = 0, etapa = 'TANDA DE PENALES' }) {
-  new Tanda(partido, { primero, previos, guion });
   director.soltar(); director.elegir('penal'); director.chica = 'arco'; director.pip = true;
+  new Tanda(partido, { primero, previos, guion });
   hud.etapa = etapa; hud.equipos(); hud.tanda(partido.tanda.tiros); hud.benchips(null, partido.tanda.tiros);
 }
 

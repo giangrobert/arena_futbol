@@ -63,7 +63,7 @@ export function crearHud(raiz, { partido, director, eventos }) {
   hud.benchips = (ultimo, tiros) => {
     if (!tiros) { el.bench.classList.remove('visible'); return; }
     const resumen = (e) => {
-      const t = tiros[e], g = t.filter((x) => x.gol).length, vels = t.map((x) => x.kmh);
+      const t = tiros[e], g = t.filter((x) => x.gol).length, vels = t.map((x) => x.kmh).filter((x) => x > 0);
       return `<tr><td><i style="background:${partido.datos[e].camiseta}"></i>${esc(partido.datos[e].corto)}</td><td>${g}/${t.length}</td><td>${t.length ? Math.round((g / t.length) * 100) : 0}%</td><td>${vels.length ? Math.max(...vels) : '-'}</td></tr>`;
     };
     const u = ultimo ? `
