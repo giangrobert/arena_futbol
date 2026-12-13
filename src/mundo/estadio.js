@@ -26,6 +26,7 @@ let matCielo = null, matFoco = null, estrellas = null, matHormigon = null, matTe
 const cespedes = {};
 
 export function crearEstadio(escena) {
+  let focosBase = 1;
   const luces = iluminar(escena);
   cielo(escena);
   cesped(escena);
@@ -49,6 +50,7 @@ export function crearEstadio(escena) {
       for (const o of escena.children) if (o.isMesh && o.material === matTecho) o.visible = e.techo;
       const neutros = ['#f4f4f0', '#222831', '#ff7f11', '#36a9e1', '#c8262c', '#17874a'];
       publico.colorear(local ? [...Array(7).fill(local.camiseta), local.detalle, local.detalle, visita?.camiseta || local.camiseta, ...neutros.slice(0, 3)] : ['#1b3f8f', '#f2b705', '#6a3fa0', ...neutros]);
+      publico.carteles(local, e);
       return this.ambientar(e.ambiente);
     },
     // Cambia la hora del día. Devuelve el ambiente para que el clima lo tome como base.
@@ -57,10 +59,12 @@ export function crearEstadio(escena) {
       luces.sol.position.set(...a.solPos); luces.hemi.groundColor.set(a.hemiSuelo);
       matCielo.uniforms.arriba.value.set(a.arriba); matCielo.uniforms.horizonte.value.set(a.horizonte);
       matCielo.uniforms.sol.value.set(...a.solPos).normalize(); matCielo.uniforms.astro.value = a.estrellas ? 0.35 : 1;
-      matFoco.emissiveIntensity = a.focos; estrellas.visible = !!a.estrellas;
+      focosBase = a.focos; matFoco.emissiveIntensity = a.focos; estrellas.visible = !!a.estrellas;
       return a;
     },
     actualizar(dt) { vallas.actualizar(dt); publico.actualizar(dt); },
+    // Con la música: los focos destellan y los carteles de la hinchada saltan en cada golpe
+    ritmo(p) { matFoco.emissiveIntensity = focosBase * (1 + p * 0.9); publico.pulso = p; },
   };
 }
 
@@ -324,15 +328,67 @@ function tribunas(escena) {
   };
   ubicar(0, 0);
   escena.add(cuerpo, cabeza);
-  const pub = { euforia: 0, t: 0, n };
+  const pub = { euforia: 0, pulso: 0, t: 0, n };
   // La hinchada se viste con los colores de los equipos (sobre todo del local)
   pub.colorear = (paleta) => {
     personas.forEach((p, i) => { const r = Math.abs(Math.sin(i * 12.9898 + 4.1) * 43758.5453) % 1; cuerpo.setColorAt(i, c.set(paleta[(r * paleta.length) | 0])); });
     cuerpo.instanceColor.needsUpdate = true;
   };
   pub.festejar = (seg = 4) => { pub.euforia = 1; pub.hasta = pub.t + seg; };
+
+  // Carteles y banderas de la hinchada: los levantan sobre las cabezas, se mecen y saltan con el gol.
+  // Cada sede los pinta con los colores y el nombre del equipo de casa.
+  const carteles = [], banderas = [];
+  const texBandera = new THREE.CanvasTexture(Object.assign(document.createElement('canvas'), { width: 64, height: 40 }));
+  texBandera.colorSpace = THREE.SRGBColorSpace;
+  const fila = (f, filas, alto, prof) => ({ y: (f + 1) * alto / filas + 1.2, d: (f + 0.5) * prof / filas });
+  const armar = () => {
+    const sitio = (lado, x, f) => {                       // lado: 1 tribuna principal, -1 la de enfrente, 0 la cabecera sin tifo
+      if (lado) { const q = fila(f, 16, 9, 14); return { x, y: q.y, z: lado * (W / 2 + 6.5 + q.d), ry: lado > 0 ? Math.PI : 0 }; }
+      const q = fila(f, 10, 6, 9); return { x: -(L / 2 + 8.5 + q.d), y: q.y, z: x, ry: Math.PI / 2 };
+    };
+    const plan = [[1, -21, 4, 1], [1, -12, 9, 0], [1, -3, 5, 1], [1, 7, 10, 0], [1, 15, 3, 1], [1, 23, 8, 0], [-1, -20, 6, 0], [-1, -10, 3, 1], [-1, 0, 9, 1], [-1, 10, 5, 0], [-1, 20, 8, 1], [0, -9, 4, 1], [0, 0, 7, 0], [0, 9, 3, 1]];
+    plan.forEach(([lado, x, f, largo], i) => {
+      const cv = Object.assign(document.createElement('canvas'), { width: largo ? 512 : 256, height: largo ? 112 : 160 });
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(largo ? 4.4 : 1.9, largo ? 0.96 : 1.19), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+      const s = sitio(lado, x, f); m.position.set(s.x, s.y + 1.75, s.z); m.rotation.y = s.ry; m.name = 'cartel';
+      escena.add(m); carteles.push({ m, cv, tex, y: s.y + 1.75, fase: i * 1.7, largo });
+    });
+    const matB = new THREE.MeshBasicMaterial({ map: texBandera, side: THREE.DoubleSide }), matPalo = new THREE.MeshBasicMaterial({ color: '#d8d8d8' });
+    [[1, -17, 7], [1, -7, 3], [1, 2, 11], [1, 11, 6], [1, 20, 12], [-1, -15, 10], [-1, -5, 6], [-1, 5, 12], [-1, 15, 3], [-1, 24, 10], [0, -5, 8], [0, 5, 5]].forEach(([lado, x, f], i) => {
+      const s = sitio(lado, x, f), g = new THREE.Group(); g.position.set(s.x, s.y + 0.9, s.z); g.rotation.y = s.ry; g.name = 'bandera';
+      const palo = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.6, 5), matPalo); palo.position.y = 1.3; palo.name = 'palo';
+      const tela = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.95), matB); tela.position.set(0.75, 2.1, 0); tela.name = 'tela';
+      g.add(palo, tela); escena.add(g); banderas.push({ g, fase: i * 2.3 });
+    });
+  };
+  pub.carteles = (local, sede) => {
+    if (!carteles.length) armar();
+    const a = local?.camiseta || '#1b3f8f', b = local?.detalle || '#f2b705', nom = (local?.nombre || 'Copa Arena').toUpperCase(), corto = local?.corto || 'JMD';
+    const frases = [`VAMOS ${nom}`, `${corto}\nTE AMO`, `${nom} ES PASIÓN`, '¡GOL\nBENCHIPS!', `AGUANTE ${nom}`, `${(sede?.ciudad || 'Lima').toUpperCase()}\nPRESENTE`, 'JMD LEARNING ♥', 'HOLA\nMAMÁ', `HOY GANA ${nom}`, 'EL 10\nES CRACK', 'HACKATHON READY SET GO', 'GRACIAS\nANTHONY', `${nom}\nCAMPEÓN`, `DALE ${corto} DALE`];
+    const clara = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114) > 150; };
+    carteles.forEach((q, i) => {
+      const x = q.cv.getContext('2d'), W2 = q.cv.width, H2 = q.cv.height, fondo = [a, '#f4f1e6', b, '#f4f1e6'][i % 4], tinta = clara(fondo) ? (clara(a) ? '#15181f' : a) : '#ffffff';
+      x.fillStyle = fondo; x.fillRect(0, 0, W2, H2);
+      x.strokeStyle = tinta; x.lineWidth = 8; x.strokeRect(4, 4, W2 - 8, H2 - 8);
+      const lineas = (q.largo ? frases[i % frases.length].replace('\n', ' ') : frases[i % frases.length]).split('\n');
+      x.fillStyle = tinta; x.textAlign = 'center'; x.textBaseline = 'middle';
+      let px = q.largo ? 70 : 62; x.font = `900 ${px}px system-ui, sans-serif`;
+      while (Math.max(...lineas.map((l) => x.measureText(l).width)) > W2 - 40 && px > 18) { px -= 3; x.font = `900 ${px}px system-ui, sans-serif`; }
+      lineas.forEach((l, n) => x.fillText(l, W2 / 2, H2 / 2 + (n - (lineas.length - 1) / 2) * px * 1.05 + 3));
+      q.tex.needsUpdate = true;
+    });
+    const x = texBandera.image.getContext('2d');
+    x.fillStyle = a; x.fillRect(0, 0, 64, 40); x.fillStyle = b; x.fillRect(0, 14, 64, 12); texBandera.needsUpdate = true;
+  };
   pub.actualizar = (dt) => {
     pub.t += dt;
+    for (const q of carteles) {
+      const salto = pub.euforia > 0 ? Math.abs(Math.sin(pub.t * 7 + q.fase)) * 0.45 * pub.euforia : 0;
+      q.m.position.y = q.y + Math.sin(pub.t * 1.6 + q.fase) * 0.05 + salto + pub.pulso * 0.3; q.m.rotation.z = Math.sin(pub.t * 1.1 + q.fase) * 0.035;
+    }
+    for (const q of banderas) q.g.rotation.z = Math.sin(pub.t * (2.2 + 3 * pub.euforia) + q.fase) * (0.3 + 0.25 * pub.euforia + 0.2 * pub.pulso);
     if (pub.euforia <= 0) return;
     if (pub.t > pub.hasta) pub.euforia = Math.max(0, pub.euforia - dt * 0.8);
     // Modo ligero: toda la tribuna salta junta (un solo movimiento en vez de miles de matrices)

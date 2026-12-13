@@ -36,6 +36,15 @@ export const VISTAS = {
     },
     rapidez: 3,
   },
+  cancha: {                                              // a ras de cancha, pegada a la jugada: el primer plano de la cámara chica
+    nombre: 'A ras de cancha', fov: 34, oculta: true,
+    meta(p, pos, mira) {
+      const b = p.balon.p, d = p.balon.dueno, o = d ? d.p : b;
+      pos.set(lim(o.x - 2.5, -L / 2 + 2, L / 2 - 2), 1.7, Math.min(o.z + 8.5, W / 2 + 2.5));
+      mira.set(o.x, d ? 1.05 : Math.max(0.5, b.y), o.z);
+    },
+    rapidez: 5,
+  },
   penal: {
     nombre: 'Penal', fov: 38,
     meta(p, pos, mira) {
@@ -60,6 +69,25 @@ export const VISTAS = {
     meta(p, pos, mira) { const j = p.foco || p.activo; const f = j.adelante; pos.set(j.p.x + f.x * 3.2 + 0.6, 1.75, j.p.z + f.z * 3.2 + 0.4); mira.set(j.p.x, 1.45, j.p.z); },
     rapidez: 3,
   },
+  tarjeta: {                                             // de costado: el árbitro con la tarjeta en alto y el amonestado enfrente
+    nombre: 'Tarjeta', fov: 34, oculta: true,
+    meta(p, pos, mira) {
+      const a = p.foco || p.activo, o = a.amonestado || a, f = a.adelante, mx = (a.p.x + o.p.x) / 2, mz = (a.p.z + o.p.z) / 2;
+      const lado = mz > 0 ? 1 : -1;                         // siempre desde adentro de la cancha
+      pos.set(mx + f.z * 4.6 * (f.z * -mz >= 0 ? 1 : -1) * 1 + 0, 1.55, mz - f.x * 4.6 * (f.z * -mz >= 0 ? 1 : -1)); pos.z += 0 * lado;
+      mira.set(mx, 1.35, mz);
+    },
+    rapidez: 5,
+  },
+  festejo: {                                             // va con el goleador: baja, de frente y girando despacio a su alrededor
+    nombre: 'Festejo', fov: 38, oculta: true,
+    meta(p, pos, mira, cam, t) {
+      const j = p.goleador || p.foco || p.activo, a = Math.sin(t * 0.6) * 0.7;
+      pos.set(lim(j.p.x + Math.sin(a) * 3.7, -L / 2 + 1, L / 2 - 1), 1.1, Math.min(j.p.z + Math.cos(a) * 3.7, W / 2 + 0.5));
+      mira.set(j.p.x, 1.3, j.p.z);
+    },
+    rapidez: 4,
+  },
   paseo: {                                               // recorrido por el estadio vacío (menú)
     nombre: 'Paseo', fov: 52, oculta: true,
     meta(p, pos, mira, cam, t) { const a = t * 0.11; pos.set(Math.cos(a) * 20, 7.5 + Math.sin(t * 0.07) * 2.5, Math.sin(a) * 12); mira.set(-Math.cos(a) * 16, 4.5, -Math.sin(a) * 11); },
@@ -83,7 +111,7 @@ export class Director {
       this.camaras[k] = c;
     }
     this.principal = 'tv'; this.chica = 'arco'; this.pip = true;
-    this.pipModo = 'auto'; this.pipInteres = 0;
+    this.pipModo = 'siempre'; this.pipInteres = 0;
     this.pipPermitida = true;   // la calidad baja apaga la cámara chica (ahorra dibujar la escena otra vez)
     this.forzada = null; this.t = 0;
     this.pos = new THREE.Vector3(); this.mira = new THREE.Vector3();
@@ -92,7 +120,9 @@ export class Director {
   get camara() { return this.camaras[this.activa]; }
   // La cámara chica solo aparece cuando aporta: en «auto», si el balón está cerca de un arco, tras un gol
   // o en los penales. pipModo: 'auto' | 'siempre' | 'no' (tecla V).
-  get pipVisible() { return this.pip && this.pipPermitida && this.chica !== this.activa && (this.pipModo === 'siempre' || (this.pipModo === 'auto' && this.pipInteres > 0)); }
+  // Qué muestra la cámara chica: lejos de los arcos, el primer plano de la jugada; cerca, la toma de detrás del arco
+  get chicaActiva() { return this.chica === 'arco' && !this.pipCerca ? 'cancha' : this.chica; }
+  get pipVisible() { return this.pip && this.pipPermitida && this.chicaActiva !== this.activa && (this.pipModo === 'siempre' || (this.pipModo === 'auto' && this.pipInteres > 0)); }
 
   elegir(clave) { if (!VISTAS[clave]) return; if (clave === this.chica) this.chica = this.principal; this.principal = clave; this.forzada = null; this.camaras[clave].userData.primera = true; }
   siguiente() { this.elegir(this.claves[(this.claves.indexOf(this.principal) + 1) % this.claves.length]); }
@@ -101,10 +131,11 @@ export class Director {
 
   actualizar(dt, partido) {
     const cerca = partido.tanda || partido.estado === 'gol' || Math.abs(partido.balon.p.x) > L / 2 - 12;
+    if (!!cerca !== this.pipCerca) { this.pipCerca = !!cerca; this.camaras[this.chicaActiva].userData.primera = true; }
     this.pipInteres = cerca ? 1.5 : Math.max(0, this.pipInteres - dt);      // se queda 1,5 s más y se va
     this.t += dt;
     if (this.forzada && this.t > this.forzada.hasta) this.forzada = null;
-    for (const k of new Set(this.pipVisible ? [this.activa, this.chica] : [this.activa])) {
+    for (const k of new Set(this.pipVisible ? [this.activa, this.chicaActiva] : [this.activa])) {
       const v = VISTAS[k], cam = this.camaras[k];
       v.meta(partido, this.pos, this.mira, cam, this.t);
       const u = cam.userData;
@@ -115,14 +146,14 @@ export class Director {
   }
 
   // Rectángulo de la ventana chica (px CSS, y desde arriba)
-  rectChica(w, h) { const cw = Math.round(Math.min(w * 0.18, 260)), ch = Math.round(cw * 9 / 16); return { x: w - cw - 16, y: 62, w: cw, h: ch }; }
+  rectChica(w, h) { const cw = Math.round(Math.min(w * 0.22, 320)), ch = Math.round(cw * 9 / 16); return { x: w - cw - 16, y: h - ch - 16, w: cw, h: ch }; }   // abajo a la derecha: arriba tapaba el juego
 
   dibujar() {
     const r = this.renderer, cv = r.domElement, w = cv.clientWidth, h = cv.clientHeight;
     const cam = this.camara; cam.aspect = w / h; cam.updateProjectionMatrix();
     r.setScissorTest(false); r.setViewport(0, 0, w, h); r.render(this.escena, cam);
     if (this.pipVisible) {
-      const q = this.rectChica(w, h), c2 = this.camaras[this.chica];
+      const q = this.rectChica(w, h), c2 = this.camaras[this.chicaActiva];
       c2.aspect = q.w / q.h; c2.updateProjectionMatrix();
       const y = h - q.y - q.h;
       r.setScissorTest(true); r.setViewport(q.x, y, q.w, q.h); r.setScissor(q.x, y, q.w, q.h);

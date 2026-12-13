@@ -7,7 +7,7 @@ import { VISTAS } from '../motor/camaras.js';
 import { pintarLogos } from '../mundo/logos.js';
 import { escudo } from '../mundo/escudo.js';
 
-const SALIDAS = { banda: 'Saque de banda', corner: 'Tiro de esquina', meta: 'Saque de meta' };
+const SALIDAS = { banda: 'Saque de banda', corner: 'Tiro de esquina', meta: 'Saque de meta', falta: 'Falta · tiro libre' };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export function crearHud(raiz, { partido, director, eventos }) {
@@ -53,7 +53,7 @@ export function crearHud(raiz, { partido, director, eventos }) {
   hud.anunciarGol = (texto) => { el.anuncio.innerHTML = `<span>PJG SYSTEM ANUNCIA</span><b>${esc(texto)}</b>`; el.anuncio.classList.add('visible'); $('marcador').classList.add('gol'); anuncioHasta = performance.now() + 4200; };
   hud.bannerPenal = (texto, seg = 2.6) => { el.quien.textContent = texto; el.banner.classList.add('visible'); bannerHasta = performance.now() + seg * 1000; };
   hud.ayuda = (html) => { el.ayuda.innerHTML = html; el.ayuda.classList.toggle('oculta', !html); };
-  hud.ayudaPartido = () => hud.ayuda('<span><kbd>WASD</kbd> mover</span><span><kbd>Shift</kbd> correr</span><span><kbd>Espacio</kbd> pase / quitar</span><span><kbd>K</kbd> mantener y soltar: tiro</span><span><kbd>Q</kbd> cambiar</span><span><kbd>C</kbd> cámara</span><span><kbd>V</kbd> cámara chica</span><span><kbd>L</kbd> clima</span><span><kbd>G</kbd> gráficos</span><span><kbd>M</kbd> sonido</span><span><kbd>P</kbd> pausa</span>');
+  hud.ayudaPartido = () => hud.ayuda('<span><kbd>WASD</kbd> mover</span><span><kbd>Shift</kbd> correr</span><span><kbd>Espacio</kbd> pase</span><span><kbd>K</kbd> tiro (mantén)</span><span><kbd>E</kbd> finta</span><span><kbd>Q</kbd> cambiar</span><span><kbd>C</kbd> cámara</span><span><kbd>V</kbd> mini</span><span><kbd>L</kbd> clima</span><span><kbd>G</kbd> gráficos</span><span><kbd>P</kbd> pausa</span>');
 
   // Puntos de la tanda: ● gol, ✕ fallo, ○ pendiente
   hud.tanda = (tiros) => {
@@ -139,7 +139,7 @@ export function crearHud(raiz, { partido, director, eventos }) {
     if (visiblePip) {
       const q = director.rectChica(cv.clientWidth, cv.clientHeight), clave = `${q.x},${q.y},${q.w}`;
       if (memo.get('pip') !== clave) { memo.set('pip', clave); Object.assign(el.pip.style, { left: q.x + 'px', top: q.y + 'px', width: q.w + 'px', height: q.h + 'px' }); }
-      poner(el.pipNombre, nombreVista(director, director.chica));
+      poner(el.pipNombre, nombreVista(director, director.chicaActiva));
     }
     // Barra de potencia sobre el jugador
     const carga = partido.tanda ? partido.tanda.carga : partido.carga;
