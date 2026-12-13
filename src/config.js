@@ -1,0 +1,65 @@
+// config.js — Todo lo que se puede ajustar sin tocar el motor.
+// Medidas en metros, tiempos en segundos, velocidades en m/s.
+
+// Cancha de fútbol 5 «Arena». El eje X va de arco a arco; el eje Z, de banda a banda.
+export const CAMPO = { largo: 56, ancho: 34 };
+export const ARCO = { ancho: 5, alto: 2.1, fondo: 1.5, poste: 0.06 };
+export const AREA = { largo: 8, ancho: 16 };
+export const PUNTO_PENAL = 9;          // metros desde la línea de gol
+
+export const BALON = {
+  radio: 0.11,
+  arrastre: 0.013,   // resistencia del aire (crece con v²)
+  magnus: 0.006,     // efecto: la curva por el giro
+  rebote: 0.58,      // energía que conserva al botar
+  rodadura: 0.8,     // frenado del césped al rodar, m/s²
+};
+
+export const JUGADOR = { velocidad: 6.4, sprint: 8.4, aceleracion: 16, giro: 12, alcance: 0.7 };
+
+// Formación 1-2-1-1 (fútbol 5). x: 0 arco propio → 1 arco rival. z: 0..1 de banda a banda.
+export const FORMACION = [
+  { rol: 'ARQ', x: 0.03, z: 0.5, numero: 1 },
+  { rol: 'DEF', x: 0.24, z: 0.3, numero: 4 },
+  { rol: 'DEF', x: 0.24, z: 0.7, numero: 3 },
+  { rol: 'MED', x: 0.45, z: 0.5, numero: 8 },
+  { rol: 'DEL', x: 0.64, z: 0.5, numero: 10 },
+];
+
+// Equipos originales de la Copa Arena. ata/def/vel/arq de 60 a 95.
+export const EQUIPOS = [
+  { id: 'con', nombre: 'Cóndores', corto: 'CON', camiseta: '#1b3f8f', detalle: '#f2c14e', short: '#0f234f', medias: '#1b3f8f', piel: 0, ata: 84, def: 80, vel: 78, arq: 82 },
+  { id: 'jag', nombre: 'Jaguares', corto: 'JAG', camiseta: '#f2b705', detalle: '#1a1a1a', short: '#1a1a1a', medias: '#f2b705', piel: 1, ata: 88, def: 72, vel: 86, arq: 74 },
+  { id: 'tib', nombre: 'Tiburones', corto: 'TIB', camiseta: '#36a9e1', detalle: '#ffffff', short: '#ffffff', medias: '#36a9e1', piel: 2, ata: 76, def: 84, vel: 80, arq: 86 },
+  { id: 'vol', nombre: 'Volcanes', corto: 'VOL', camiseta: '#c8262c', detalle: '#111111', short: '#111111', medias: '#c8262c', piel: 3, ata: 86, def: 76, vel: 82, arq: 76 },
+  { id: 'hal', nombre: 'Halcones', corto: 'HAL', camiseta: '#f4f4f0', detalle: '#c8262c', short: '#c8262c', medias: '#f4f4f0', piel: 0, ata: 78, def: 82, vel: 84, arq: 80 },
+  { id: 'pum', nombre: 'Pumas', corto: 'PUM', camiseta: '#6a3fa0', detalle: '#f2c14e', short: '#2b1747', medias: '#6a3fa0', piel: 1, ata: 80, def: 78, vel: 76, arq: 84 },
+  { id: 'tor', nombre: 'Tormenta', corto: 'TOR', camiseta: '#2f3640', detalle: '#c6f24e', short: '#2f3640', medias: '#c6f24e', piel: 2, ata: 82, def: 86, vel: 74, arq: 78 },
+  { id: 'esm', nombre: 'Esmeralda', corto: 'ESM', camiseta: '#17874a', detalle: '#ffffff', short: '#ffffff', medias: '#17874a', piel: 3, ata: 74, def: 80, vel: 88, arq: 82 },
+];
+
+// Uniformes del homenaje «El penal de Baggio» (Pasadena, 1994).
+export const BAGGIO = {
+  azul: { id: 'ita', nombre: 'Italia', corto: 'ITA', camiseta: '#1f4fa8', detalle: '#ffffff', short: '#ffffff', medias: '#1f4fa8', piel: 0, ata: 90, def: 90, vel: 80, arq: 88 },
+  amarillo: { id: 'bra', nombre: 'Brasil', corto: 'BRA', camiseta: '#f6d32d', detalle: '#1d8a43', short: '#1d4fa0', medias: '#ffffff', piel: 2, ata: 90, def: 86, vel: 84, arq: 88 },
+};
+
+// Vallas publicitarias: texto o { imagen: 'img/logo.png', fondo: '#fff' }.
+export const PATROCINADORES = [
+  { texto: 'PRAGMATIC', fondo: '#0d1b2a', tinta: '#4cc9f0' },
+  { texto: 'HOLISTEC', fondo: '#f4f1e8', tinta: '#1b4332' },
+  { texto: 'BENCHIPS', fondo: '#ffb703', tinta: '#1d1d1d' },
+  { texto: 'PJG SYSTEM', fondo: '#111827', tinta: '#f2c14e' },
+  { texto: 'JMD LEARNING', fondo: '#ffffff', tinta: '#1e3a8a' },
+  { texto: 'COPA ARENA 2026', fondo: '#7c1d2c', tinta: '#ffffff' },
+];
+
+// Tifo gigante en la tribuna detrás del arco de los penales.
+// imagen opcional: pon una foto en img/ y escribe su ruta, p. ej. 'img/anthony.png'.
+export const TIFO = { texto: 'ANTHONY', lema: 'EL JURADO DE LA ARENA', imagen: null };
+
+// Narrador con tu voz clonada: pon tus audios en audio/ y nómbralos aquí.
+// Si una lista está vacía, narra la voz del navegador con el texto de respaldo.
+export const NARRADOR = {
+  inicio: [], gol: [], tiro: [], atajada: [], poste: [], final: [], penal: [], lluvia: [], baggio: [], campeon: [],
+};

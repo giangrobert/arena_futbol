@@ -1,0 +1,271 @@
+// estadio.js — Cielo, luces, césped, líneas, arcos con red, vallas LED, tribunas con público,
+// torres de luz, tifo y la pantalla gigante PJG System. Todo dibujado con código.
+
+import * as THREE from 'three';
+import { CAMPO, ARCO, AREA, PUNTO_PENAL, PATROCINADORES } from '../config.js';
+import { crearTifo } from './tifo.js';
+
+const L = CAMPO.largo, W = CAMPO.ancho;
+
+function lienzo(w, h, dibujar) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  dibujar(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+
+export function crearEstadio(escena) {
+  const luces = iluminar(escena);
+  cielo(escena);
+  cesped(escena);
+  for (const lado of [-1, 1]) escena.add(arco(lado));
+  const vallas = crearVallas(escena);
+  const publico = tribunas(escena);
+  torres(escena);
+  crearTifo(escena);
+  const pantalla = crearPantalla(escena);
+  return {
+    ...luces, pantalla, publico,
+    actualizar(dt) { vallas.actualizar(dt); publico.actualizar(dt); },
+  };
+}
+
+function iluminar(escena) {
+  const hemi = new THREE.HemisphereLight('#dbe8ff', '#3d5a2c', 0.9);
+  escena.add(hemi);
+  const sol = new THREE.DirectionalLight('#ffe6c4', 2.6);
+  sol.position.set(-30, 42, 22);
+  sol.castShadow = true;
+  sol.shadow.mapSize.set(2048, 2048);
+  Object.assign(sol.shadow.camera, { left: -48, right: 48, top: 36, bottom: -36, near: 5, far: 140 });
+  sol.shadow.bias = -0.0003; sol.shadow.normalBias = 0.03;
+  escena.add(sol);
+  escena.fog = new THREE.Fog('#bcd0e2', 140, 600);
+  return { sol, hemi };
+}
+
+function cielo(escena) {
+  const geo = new THREE.SphereGeometry(1400, 32, 16);
+  const m = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { arriba: { value: new THREE.Color('#3f7fd1') }, horizonte: { value: new THREE.Color('#dce9f5') }, sol: { value: new THREE.Vector3(-30, 42, 22).normalize() } },
+    vertexShader: 'varying vec3 vd; void main(){ vd = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `uniform vec3 arriba; uniform vec3 horizonte; uniform vec3 sol; varying vec3 vd;
+      void main(){ float h = clamp(vd.y, 0.0, 1.0); vec3 c = mix(horizonte, arriba, pow(h, 0.55));
+      float s = max(dot(vd, sol), 0.0); c += vec3(1.0,0.9,0.7) * (pow(s, 400.0) * 1.5 + pow(s, 8.0) * 0.18);
+      gl_FragColor = vec4(c, 1.0); }`,
+  });
+  const s = new THREE.Mesh(geo, m); s.renderOrder = -2;
+  escena.add(s);
+}
+
+function cesped(escena) {
+  const margen = 7, ancho = L + margen * 2, alto = W + margen * 2, px = 20;
+  const tex = lienzo(ancho * px, alto * px, (c, w, h) => {
+    c.fillStyle = '#3d7a33'; c.fillRect(0, 0, w, h);
+    for (let i = 0, x = 0; x < w; x += 4 * px, i++) { c.fillStyle = i % 2 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)'; c.fillRect(x, 0, 4 * px, h); }
+    for (let i = 0; i < 70000; i++) {
+      const v = Math.random();
+      c.fillStyle = v < 0.5 ? `rgba(18,48,14,${0.1 + v * 0.12})` : `rgba(150,195,95,${(v - 0.5) * 0.14})`;
+      c.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1);
+    }
+    // Líneas
+    const X = (x) => (x + ancho / 2) * px, Y = (z) => (z + alto / 2) * px;
+    c.strokeStyle = 'rgba(255,255,255,0.92)'; c.lineWidth = 0.12 * px;
+    c.strokeRect(X(-L / 2), Y(-W / 2), L * px, W * px);
+    c.beginPath(); c.moveTo(X(0), Y(-W / 2)); c.lineTo(X(0), Y(W / 2)); c.stroke();
+    c.beginPath(); c.arc(X(0), Y(0), 5 * px, 0, Math.PI * 2); c.stroke();
+    for (const s of [-1, 1]) {
+      const x0 = s * L / 2;
+      c.strokeRect(Math.min(X(x0), X(x0 - s * AREA.largo)), Y(-AREA.ancho / 2), AREA.largo * px, AREA.ancho * px);
+      c.strokeRect(Math.min(X(x0), X(x0 - s * 3)), Y(-ARCO.ancho / 2 - 2), 3 * px, (ARCO.ancho + 4) * px);
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(X(x0 - s * PUNTO_PENAL), Y(0), 0.2 * px, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(X(x0 - s * AREA.largo), Y(0), 4 * px, s > 0 ? Math.PI / 2 : -Math.PI / 2, s > 0 ? Math.PI * 1.5 : Math.PI / 2); c.stroke();
+    }
+    c.beginPath(); c.arc(X(0), Y(0), 0.2 * px, 0, Math.PI * 2); c.fill();
+  });
+  const suelo = new THREE.Mesh(new THREE.PlaneGeometry(ancho, alto), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92 }));
+  suelo.rotation.x = -Math.PI / 2; suelo.receiveShadow = true; suelo.name = 'cesped';
+  escena.add(suelo);
+  const pista = new THREE.Mesh(new THREE.PlaneGeometry(300, 240), new THREE.MeshStandardMaterial({ color: '#3a4639', roughness: 1 }));
+  pista.rotation.x = -Math.PI / 2; pista.position.y = -0.02; pista.receiveShadow = true;
+  escena.add(pista);
+}
+
+function arco(lado) {
+  const g = new THREE.Group();
+  const blanco = new THREE.MeshStandardMaterial({ color: '#f7f7f7', roughness: 0.3, metalness: 0.3 });
+  const r = ARCO.poste, x = lado * (L / 2 + r), zp = ARCO.ancho / 2 + r, h = ARCO.alto + r;
+  for (const z of [-zp, zp]) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12), blanco);
+    p.position.set(x, h / 2, z); p.castShadow = true; g.add(p);
+  }
+  const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, zp * 2, 12), blanco);
+  t.rotation.x = Math.PI / 2; t.position.set(x, h, 0); t.castShadow = true; g.add(t);
+  // Red: retícula de líneas que cae hacia atrás
+  const v = [], xa = lado * L / 2, xb = lado * (L / 2 + ARCO.fondo), paso = 0.22;
+  const yEn = (xx) => { const k = Math.abs(xx - xa) / ARCO.fondo; return h - k * (h - 0.4); };
+  for (let z = -zp; z <= zp + 1e-3; z += paso) { v.push(xa, h, z, xb, 0.4, z, xb, 0.4, z, xb, 0, z); }
+  for (let i = 0; i <= 8; i++) {
+    const xx = xa + (xb - xa) * (i / 8), yy = yEn(xx);
+    v.push(xx, yy, -zp, xx, yy, zp, xx, 0, -zp, xx, yy, -zp, xx, 0, zp, xx, yy, zp);
+  }
+  for (let y = 0; y <= 0.4; y += paso) v.push(xb, y, -zp, xb, y, zp);
+  for (let y = 0.4; y <= h; y += paso) { const xx = xa + (xb - xa) * ((h - y) / (h - 0.4)); v.push(xx, y, -zp, xx, y, zp); }
+  const red = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3)),
+    new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55 }));
+  g.add(red);
+  return g;
+}
+
+// Vallas LED: cada valla muestra dos patrocinadores y la imagen corre despacio.
+function crearVallas(escena) {
+  const tex = lienzo(4096, 128, (c, w, h) => {
+    const n = PATROCINADORES.length, ancho = w / n;
+    PATROCINADORES.forEach((p, i) => {
+      const x = i * ancho;
+      c.fillStyle = p.fondo || '#0f2740'; c.fillRect(x, 0, ancho, h);
+      c.fillStyle = p.tinta || '#fff'; c.font = '900 72px Impact, "Arial Black", system-ui, sans-serif';
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(p.texto, x + ancho / 2, h / 2 + 4);
+      if (p.imagen) {
+        const img = new Image();
+        img.onload = () => { c.fillStyle = p.fondo || '#fff'; c.fillRect(x, 0, ancho, h); const k = Math.min((ancho - 20) / img.width, (h - 16) / img.height); c.drawImage(img, x + ancho / 2 - img.width * k / 2, h / 2 - img.height * k / 2, img.width * k, img.height * k); tex.needsUpdate = true; };
+        img.src = p.imagen;
+      }
+    });
+  });
+  tex.wrapS = THREE.RepeatWrapping;
+  const texturas = [];
+  const caja = new THREE.MeshStandardMaterial({ color: '#1b2128', roughness: 0.8 });
+  const tramo = 8, alto = 0.95;
+  let i = 0;
+  const poner = (x, z, ry) => {
+    const t = tex.clone(); t.needsUpdate = true; t.repeat.set(2 / PATROCINADORES.length, 1); t.offset.x = (i++ * 2) / PATROCINADORES.length;
+    texturas.push(t);
+    const m = new THREE.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.55, roughness: 0.5 });
+    const v = new THREE.Mesh(new THREE.BoxGeometry(tramo - 0.1, alto, 0.15), [caja, caja, caja, caja, m, caja]);
+    v.position.set(x, alto / 2, z); v.rotation.y = ry; v.castShadow = true;
+    escena.add(v);
+  };
+  for (const s of [-1, 1]) {
+    for (let x = -L / 2 - 4 + tramo / 2; x < L / 2 + 4; x += tramo) poner(x, s * (W / 2 + 2.8), s > 0 ? Math.PI : 0);
+    for (let z = -W / 2 + tramo / 2 - 2; z < W / 2 + 2; z += tramo) poner(s * (L / 2 + 3.6), z, s > 0 ? -Math.PI / 2 : Math.PI / 2);
+  }
+  return { actualizar(dt) { for (const t of texturas) t.offset.x += dt * 0.012; } };
+}
+
+// Tribunas escalonadas con público (instancias) que salta cuando hay gol.
+function tribunas(escena) {
+  const hormigon = new THREE.MeshStandardMaterial({ color: '#69727c', roughness: 0.95 });
+  const techo = new THREE.MeshStandardMaterial({ color: '#d0d5da', roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide });
+  const personas = [];
+  const tribuna = ({ largo, prof, alto, x, z, ry, gente = true }) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
+    const filas = Math.round(prof / 0.9);
+    for (let f = 0; f < filas; f++) {
+      const escalon = new THREE.Mesh(new THREE.BoxGeometry(largo, (f + 1) * alto / filas + 1.2, prof / filas), hormigon);
+      escalon.position.set(0, ((f + 1) * alto / filas + 1.2) / 2, (f + 0.5) * prof / filas);
+      escalon.receiveShadow = true; g.add(escalon);
+      if (gente) for (let k = -largo / 2 + 0.4; k < largo / 2 - 0.3; k += 0.62) {
+        if (Math.random() < 0.1) continue;
+        personas.push({ g, x: k + (Math.random() - 0.5) * 0.15, y: (f + 1) * alto / filas + 1.2, z: (f + 0.5) * prof / filas, fase: Math.random() * 6.28 });
+      }
+    }
+    const fondo = new THREE.Mesh(new THREE.BoxGeometry(largo, alto + 5, 0.6), hormigon);
+    fondo.position.set(0, (alto + 5) / 2, prof + 0.3); g.add(fondo);
+    const t = new THREE.Mesh(new THREE.BoxGeometry(largo + 2, 0.25, prof * 0.85), techo);
+    t.position.set(0, alto + 5.4, prof * 0.62); t.rotation.x = -0.07; t.castShadow = true; g.add(t);
+    escena.add(g); g.updateMatrixWorld(true);
+  };
+  tribuna({ largo: L + 22, prof: 14, alto: 9, x: 0, z: W / 2 + 6.5, ry: 0 });
+  tribuna({ largo: L + 22, prof: 14, alto: 9, x: 0, z: -W / 2 - 6.5, ry: Math.PI });
+  tribuna({ largo: W + 14, prof: 9, alto: 6, x: L / 2 + 8.5, z: 0, ry: Math.PI / 2, gente: false });   // ahí va el tifo
+  tribuna({ largo: W + 14, prof: 9, alto: 6, x: -L / 2 - 8.5, z: 0, ry: -Math.PI / 2 });
+
+  const n = personas.length;
+  const cuerpo = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.55, 0.3), new THREE.MeshStandardMaterial({ roughness: 0.9 }), n);
+  const cabeza = new THREE.InstancedMesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshStandardMaterial({ roughness: 0.8 }), n);
+  const colores = ['#1b3f8f', '#f2b705', '#c8262c', '#f4f4f0', '#17874a', '#6a3fa0', '#36a9e1', '#222831', '#ff7f11'];
+  const pieles = ['#f1c9a5', '#c98e62', '#8d5a3b', '#e0ac85'];
+  const c = new THREE.Color(), m = new THREE.Matrix4(), v = new THREE.Vector3();
+  personas.forEach((p, i) => {
+    v.set(p.x, p.y, p.z).applyMatrix4(p.g.matrixWorld); p.w = v.clone();
+    cuerpo.setColorAt(i, c.set(colores[(Math.random() * colores.length) | 0]));
+    cabeza.setColorAt(i, c.set(pieles[(Math.random() * 4) | 0]));
+  });
+  const ubicar = (salto, t) => {
+    personas.forEach((p, i) => {
+      const dy = salto > 0 ? Math.max(0, Math.sin(t * 9 + p.fase)) * 0.35 * salto : 0;
+      m.makeTranslation(p.w.x, p.w.y + 0.3 + dy, p.w.z); cuerpo.setMatrixAt(i, m);
+      m.makeTranslation(p.w.x, p.w.y + 0.7 + dy, p.w.z); cabeza.setMatrixAt(i, m);
+    });
+    cuerpo.instanceMatrix.needsUpdate = cabeza.instanceMatrix.needsUpdate = true;
+  };
+  ubicar(0, 0);
+  escena.add(cuerpo, cabeza);
+  const pub = { euforia: 0, t: 0, n };
+  pub.festejar = (seg = 4) => { pub.euforia = 1; pub.hasta = pub.t + seg; };
+  pub.actualizar = (dt) => {
+    pub.t += dt;
+    if (pub.euforia <= 0) return;
+    if (pub.t > pub.hasta) pub.euforia = Math.max(0, pub.euforia - dt * 0.8);
+    ubicar(pub.euforia, pub.t);
+  };
+  return pub;
+}
+
+function torres(escena) {
+  const metal = new THREE.MeshStandardMaterial({ color: '#7d868f', roughness: 0.5, metalness: 0.5 });
+  const foco = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff6dc', emissiveIntensity: 1.2 });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const g = new THREE.Group();
+    const poste = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.6, 30, 10), metal); poste.position.y = 15; g.add(poste);
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 0.5), metal); panel.position.y = 31; g.add(panel);
+    const luz = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.4, 0.1), foco); luz.position.set(0, 31, 0.3); g.add(luz);
+    const x = sx * (L / 2 + 14), z = sz * (W / 2 + 20);
+    g.position.set(x, 0, z); g.rotation.y = Math.atan2(-x, -z);
+    escena.add(g);
+  }
+}
+
+// Pantalla gigante PJG System detrás del arco -X: marcador y anuncio de gol.
+function crearPantalla(escena) {
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 440;
+  const c = cv.getContext('2d');
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const g = new THREE.Group();
+  const marco = new THREE.Mesh(new THREE.BoxGeometry(15, 6.8, 0.6), new THREE.MeshStandardMaterial({ color: '#15191f', roughness: 0.6 }));
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(14.2, 6.1), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  panel.position.z = 0.31;
+  for (const s of [-1, 1]) { const pata = new THREE.Mesh(new THREE.BoxGeometry(0.5, 12, 0.5), marco.material); pata.position.set(s * 5, -7, -0.2); g.add(pata); }
+  g.add(marco, panel);
+  g.position.set(-L / 2 - 18.5, 15, 0); g.rotation.y = Math.PI / 2;
+  escena.add(g);
+
+  let ultimo = '';
+  const dibujar = (d) => {
+    const clave = JSON.stringify(d);
+    if (clave === ultimo) return; ultimo = clave;
+    const w = cv.width, h = cv.height;
+    const grad = c.createLinearGradient(0, 0, 0, h); grad.addColorStop(0, '#0b1220'); grad.addColorStop(1, '#141c2e');
+    c.fillStyle = grad; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#f2c14e'; c.fillRect(0, 0, w, 70);
+    c.fillStyle = '#0b1220'; c.font = '900 50px Impact, "Arial Black", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('PJG SYSTEM', w / 2, 38);
+    if (d.gol) {
+      c.fillStyle = '#ffffff'; c.font = '900 170px Impact, "Arial Black", sans-serif'; c.fillText('¡GOL!', w / 2, 195);
+      c.fillStyle = '#f2c14e'; c.font = '800 54px Impact, "Arial Black", sans-serif'; c.fillText(d.gol, w / 2, 320);
+      c.fillStyle = '#9fb0c8'; c.font = '700 34px system-ui, sans-serif'; c.fillText(`${d.local} ${d.goles[0]} – ${d.goles[1]} ${d.visita}`, w / 2, 395);
+    } else {
+      c.fillStyle = '#ffffff'; c.font = '900 64px Impact, "Arial Black", sans-serif';
+      c.textAlign = 'right'; c.fillText(d.local || 'LOCAL', w / 2 - 150, 175);
+      c.textAlign = 'left'; c.fillText(d.visita || 'VISITA', w / 2 + 150, 175);
+      c.textAlign = 'center'; c.font = '900 120px Impact, "Arial Black", sans-serif'; c.fillText(`${d.goles?.[0] ?? 0}-${d.goles?.[1] ?? 0}`, w / 2, 180);
+      c.fillStyle = '#f2c14e'; c.font = '800 52px system-ui, sans-serif'; c.fillText(d.reloj || '00:00', w / 2, 290);
+      c.fillStyle = '#9fb0c8'; c.font = '700 34px system-ui, sans-serif'; c.fillText(d.mensaje || 'COPA ARENA 2026', w / 2, 375);
+    }
+    tex.needsUpdate = true;
+  };
+  dibujar({});
+  return { dibujar };
+}

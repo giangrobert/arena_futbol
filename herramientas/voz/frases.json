@@ -1,0 +1,52 @@
+{
+  "inicio": [
+    "¡Buenas noches y bienvenidos a la Copa Arena! Estadio lleno, ¡rueda la pelota!",
+    "¡Arranca el partido! Que empiece la fiesta en la Arena.",
+    "¡Pitazo inicial! Todo listo para una noche de fútbol."
+  ],
+  "gol": [
+    "¡Gooool! ¡Gol, gol, gol! ¡Qué golazo, señores!",
+    "¡Adentro! ¡La clavó en el ángulo! ¡El estadio se viene abajo!",
+    "¡Goooool! ¡Imposible para el arquero!"
+  ],
+  "tiro": [
+    "¡Remate!",
+    "¡Prueba de lejos!",
+    "¡Le pega con todo!"
+  ],
+  "atajada": [
+    "¡Uy, qué atajada! ¡Voló el arquero!",
+    "¡La sacó! ¡Era el gol cantado!",
+    "¡Atajadón! ¡Con la punta de los dedos!"
+  ],
+  "poste": [
+    "¡Al palo! ¡Pegó en el poste!",
+    "¡En el palo! ¡Por centímetros!",
+    "¡Travesaño! ¡La tribuna se agarra la cabeza!"
+  ],
+  "final": [
+    "¡Se terminó el partido! ¡Qué partidazo!",
+    "¡Pitazo final! ¡Se acabó!",
+    "¡Final del partido en la Arena!"
+  ],
+  "penal": [
+    "Silencio en el estadio. Toma carrera... y patea.",
+    "Todo se define desde los doce pasos.",
+    "Mira al arquero... ¡remata!"
+  ],
+  "lluvia": [
+    "Empieza a llover fuerte sobre la Arena. El pasto está pesado.",
+    "¡Se larga la lluvia! Esto se pone difícil.",
+    "Lluvia torrencial. La pelota pica rápido."
+  ],
+  "baggio": [
+    "¡Por arriba! ¡Se fue por arriba del travesaño! ¡Como Baggio en el noventa y cuatro!",
+    "¡A las nubes! ¡No lo puede creer!",
+    "¡Por encima del arco! ¡Se lleva las manos a la cara!"
+  ],
+  "campeon": [
+    "¡Campeones! ¡Campeones de la Copa Arena! ¡Esto es para Anthony, el jurado de la arena!",
+    "¡Se terminó! ¡Somos campeones! ¡Qué noche inolvidable!",
+    "¡Levanta la copa! ¡Campeones de la Arena!"
+  ]
+}

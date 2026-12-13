@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copa Arena · Fútbol 3D</title>
+<style>
+  :root { --tinta: #f5f7fa; --vidrio: rgba(10, 16, 28, 0.78); --borde: rgba(255,255,255,0.14); --oro: #f2c14e; --lima: #c6f24e; --rojo: #ef4f4f; --azul: #4cc9f0;
+    --titulo: Impact, "Arial Black", "Haettenschweiler", system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b1220; overflow: hidden; color: var(--tinta); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  #juego canvas { display: block; width: 100vw; height: 100vh; }
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #hud.oculto > :not(.aviso) { display: none; }
+  .pill { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--vidrio); border: 1px solid var(--borde); color: #cfd8e3; white-space: nowrap; }
+  .pill.oro { background: var(--oro); color: #111; border-color: var(--oro); font-weight: 700; }
+  kbd { font: 700 11px system-ui, sans-serif; padding: 1px 5px; border-radius: 4px; background: rgba(255,255,255,.14); border: 1px solid var(--borde); }
+
+  /* Marcador PJG System */
+  .marcador { position: absolute; top: 14px; left: 14px; min-width: 300px; background: var(--vidrio); border: 1px solid var(--borde); border-radius: 10px; overflow: hidden; backdrop-filter: blur(6px); transition: box-shadow .3s; }
+  .marcador.gol { box-shadow: 0 0 0 3px var(--oro), 0 0 40px rgba(242,193,78,.55); }
+  .pjg { background: var(--oro); color: #0b1220; font: 900 12px var(--titulo); letter-spacing: .22em; padding: 3px 12px; }
+  .fila { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-weight: 800; letter-spacing: .03em; }
+  .fila .eq { display: flex; align-items: center; gap: 6px; font-size: 15px; }
+  .fila i { width: 10px; height: 16px; border-radius: 2px; display: inline-block; box-shadow: inset 0 0 0 1px rgba(255,255,255,.4); }
+  .goles { font: 900 24px var(--titulo); min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
+  .reloj { margin-left: auto; padding-left: 10px; border-left: 1px solid var(--borde); color: var(--oro); font-variant-numeric: tabular-nums; }
+  .penales div { display: flex; align-items: center; gap: 5px; padding: 0 12px 6px; font-size: 12px; }
+  .penales b { width: 34px; color: #9fb0c8; }
+  .penales i { width: 11px; height: 11px; border-radius: 50%; border: 2px solid #6b7a90; }
+  .penales i.si { background: var(--lima); border-color: var(--lima); }
+  .penales i.no { background: var(--rojo); border-color: var(--rojo); }
+  .anuncio-gol { max-height: 0; overflow: hidden; transition: max-height .35s; background: linear-gradient(90deg, #f2c14e, #ffdf7e); color: #0b1220; }
+  .anuncio-gol.visible { max-height: 70px; }
+  .anuncio-gol span { display: block; font: 800 10px system-ui; letter-spacing: .2em; padding: 6px 12px 0; }
+  .anuncio-gol b { display: block; font: 900 22px var(--titulo); padding: 0 12px 6px; letter-spacing: .03em; }
+
+  .estado { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
+  .marco-pip { position: absolute; border: 2px solid rgba(255,255,255,.85); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+  .marco-pip span { position: absolute; left: 6px; bottom: 6px; font-size: 11px; padding: 1px 7px; background: var(--vidrio); border-radius: 4px; }
+  .potencia { position: absolute; width: 80px; height: 8px; margin: -16px 0 0 -40px; background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.7); border-radius: 4px; overflow: hidden; opacity: 0; }
+  .potencia.visible { opacity: 1; }
+  .potencia div { height: 100%; width: 0; background: linear-gradient(90deg, #7bd88f, #f2c14e 60%, #ef4f4f 92%); }
+  .aviso { position: absolute; top: 24%; left: 50%; transform: translate(-50%, -8px); padding: 10px 24px; background: var(--vidrio); border: 1px solid var(--borde); border-radius: 12px; font: 800 20px system-ui; opacity: 0; transition: opacity .25s, transform .25s; white-space: nowrap; }
+  .aviso.visible { opacity: 1; transform: translate(-50%, 0); }
+  .aviso.gol { font: 900 40px var(--titulo); letter-spacing: .03em; padding: 14px 34px; color: #0b1220; background: var(--oro); border-color: transparent; }
+  .aviso.mal { font: 900 36px var(--titulo); color: #fff; background: #8c1d2a; }
+  .ayuda { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; max-width: min(1000px, 94vw); padding: 8px 14px; background: var(--vidrio); border: 1px solid var(--borde); border-radius: 10px; font-size: 13px; color: #cfd8e3; }
+  .ayuda.oculta { display: none; }
+
+  /* Anuncio del penal: Pragmatic y Holistec */
+  .penal-banner { position: absolute; left: 50%; top: 13%; transform: translate(-50%, -20px) scale(.96); opacity: 0; transition: all .35s cubic-bezier(.2,.9,.3,1.2); text-align: center; padding: 14px 30px 16px; background: linear-gradient(135deg, rgba(10,16,28,.92), rgba(23,35,60,.92)); border: 1px solid rgba(255,255,255,.2); border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+  .penal-banner.visible { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  .penal-banner small { display: block; font: 800 11px system-ui; letter-spacing: .28em; color: #9fb0c8; }
+  .penal-banner .marcas { display: flex; align-items: center; gap: 14px; justify-content: center; margin: 6px 0 4px; }
+  .penal-banner .marcas span { font: 900 32px var(--titulo); letter-spacing: .04em; padding: 2px 14px; border-radius: 8px; }
+  .pragmatic { color: #4cc9f0; background: #0d1b2a; box-shadow: inset 0 0 0 2px #4cc9f0; }
+  .holistec { color: #1b4332; background: #f4f1e8; }
+  .penal-banner em { font: 700 22px system-ui; color: var(--oro); font-style: normal; }
+  .penal-banner b { font: 700 15px system-ui; color: var(--oro); }
+
+  /* Panel Benchips */
+  .benchips { position: absolute; right: 14px; bottom: 70px; width: 290px; background: var(--vidrio); border: 1px solid var(--borde); border-radius: 12px; overflow: hidden; transform: translateX(330px); transition: transform .4s; backdrop-filter: blur(6px); }
+  .benchips.visible { transform: none; }
+  .benchips header { display: flex; align-items: baseline; gap: 8px; padding: 8px 12px; background: #ffb703; color: #1d1d1d; }
+  .benchips header b { font: 900 20px var(--titulo); letter-spacing: .05em; }
+  .benchips header span { font: 700 11px system-ui; text-transform: uppercase; letter-spacing: .08em; }
+  .benchips .res { margin: 10px 12px 4px; font: 900 22px var(--titulo); letter-spacing: .03em; }
+  .benchips .res.si { color: var(--lima); } .benchips .res.no { color: var(--rojo); }
+  .benchips dl { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; margin: 0; padding: 4px 12px 8px; font-size: 13px; }
+  .benchips dt { color: #9fb0c8; } .benchips dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .benchips table { width: 100%; border-collapse: collapse; font-size: 12px; border-top: 1px solid var(--borde); }
+  .benchips th { color: #9fb0c8; font-weight: 600; text-align: left; padding: 6px 12px 2px; }
+  .benchips td { padding: 3px 12px 6px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .benchips td i { display: inline-block; width: 8px; height: 12px; margin-right: 6px; border-radius: 2px; }
+  .benchips .vacio { padding: 6px 12px; color: #9fb0c8; }
+
+  /* Pantallas (menú, copa, resultado, pausa) */
+  .pantalla { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 24px; background: radial-gradient(ellipse at 30% 20%, rgba(11,18,32,.55), rgba(11,18,32,.88)); overflow: auto; }
+  .pantalla.visible { display: flex; }
+  .caja { width: min(1040px, 96vw); }
+  .titulo { font: 900 clamp(48px, 9vw, 112px)/.9 var(--titulo); letter-spacing: .01em; margin: 0; text-transform: uppercase; }
+  .titulo span { color: var(--oro); }
+  .sub { margin: 10px 0 26px; color: #b8c4d6; font-size: 15px; letter-spacing: .04em; }
+  .modos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .modo { pointer-events: auto; cursor: pointer; text-align: left; border: 1px solid var(--borde); background: var(--vidrio); color: inherit; border-radius: 14px; padding: 16px; min-height: 150px; display: flex; flex-direction: column; gap: 6px; transition: transform .15s, border-color .15s, background .15s; font: inherit; }
+  .modo:hover, .modo:focus-visible { transform: translateY(-3px); border-color: var(--oro); background: rgba(20,30,50,.9); outline: none; }
+  .modo b { font: 900 24px var(--titulo); letter-spacing: .02em; }
+  .modo small { color: #9fb0c8; }
+  .modo .etiqueta { align-self: flex-start; font: 800 10px system-ui; letter-spacing: .18em; padding: 2px 8px; border-radius: 999px; background: var(--oro); color: #111; }
+  .modo.baggio { background: linear-gradient(135deg, rgba(31,79,168,.85), rgba(10,16,28,.9) 60%, rgba(246,211,45,.5)); }
+  .opciones { margin-top: 18px; display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 12px; }
+  .grupo { background: var(--vidrio); border: 1px solid var(--borde); border-radius: 12px; padding: 12px; }
+  .grupo h4 { margin: 0 0 8px; font: 800 11px system-ui; letter-spacing: .18em; color: #9fb0c8; text-transform: uppercase; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { cursor: pointer; border: 1px solid var(--borde); background: rgba(255,255,255,.04); color: inherit; border-radius: 8px; padding: 6px 10px; font: 700 13px system-ui; display: inline-flex; align-items: center; gap: 6px; }
+  .chip i { width: 10px; height: 14px; border-radius: 2px; }
+  .chip[aria-pressed="true"] { border-color: var(--oro); background: rgba(242,193,78,.18); }
+  .chip:focus-visible { outline: 2px solid var(--oro); }
+  .pie { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px 16px; color: #8e9bb0; font-size: 12px; }
+  .btn { pointer-events: auto; cursor: pointer; border: 0; border-radius: 10px; padding: 12px 22px; font: 900 18px var(--titulo); letter-spacing: .04em; background: var(--oro); color: #111; }
+  .btn.sec { background: rgba(255,255,255,.1); color: var(--tinta); border: 1px solid var(--borde); }
+  .btn:focus-visible { outline: 3px solid #fff; }
+  .acciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+
+  /* Llave de la Copa */
+  .llave { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; align-items: center; margin-top: 10px; }
+  .ronda h5 { margin: 0 0 8px; font: 800 11px system-ui; letter-spacing: .2em; color: #9fb0c8; text-align: center; }
+  .ronda { display: flex; flex-direction: column; justify-content: space-around; gap: 14px; height: 100%; }
+  .cruce { background: var(--vidrio); border: 1px solid var(--borde); border-radius: 10px; overflow: hidden; }
+  .cruce.tuyo { border-color: var(--oro); box-shadow: 0 0 0 1px var(--oro); }
+  .cruce div { display: flex; align-items: center; gap: 8px; padding: 6px 10px; font-weight: 700; }
+  .cruce div + div { border-top: 1px solid var(--borde); }
+  .cruce i { width: 8px; height: 14px; border-radius: 2px; }
+  .cruce em { margin-left: auto; font-style: normal; font-variant-numeric: tabular-nums; }
+  .cruce .gana { color: var(--lima); }
+  .cruce .pierde { opacity: .5; }
+  .trofeo { text-align: center; font: 900 30px var(--titulo); color: var(--oro); }
+  .trofeo svg { display: block; margin: 0 auto 6px; }
+  .compartir { position: fixed; right: 16px; top: 16px; width: 330px; padding: 14px; background: #ffb703; color: #1d1d1d; border-radius: 14px; box-shadow: 0 16px 50px rgba(0,0,0,.45); display: none; pointer-events: auto; }
+  .compartir.visible { display: block; }
+  .compartir b { font: 900 24px var(--titulo); }
+  .compartir video { width: 100%; border-radius: 8px; margin: 8px 0; background: #000; }
+  .compartir p { margin: 0 0 8px; font-size: 13px; }
+  .compartir .acciones { margin-top: 6px; gap: 6px; }
+  .compartir .btn { font-size: 14px; padding: 8px 12px; background: #1d1d1d; color: #ffb703; }
+  .compartir .btn.sec { background: rgba(0,0,0,.12); color: #1d1d1d; border-color: rgba(0,0,0,.2); }
+  .cargando { position: fixed; inset: 0; display: grid; place-items: center; background: #0b1220; font: 900 32px var(--titulo); color: var(--oro); letter-spacing: .05em; z-index: 9; }
+  @media (max-width: 900px) { .modos { grid-template-columns: 1fr 1fr; } .opciones { grid-template-columns: 1fr 1fr; } .llave { grid-template-columns: 1fr 1fr; } .benchips { width: 240px; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+<script type="importmap">{ "imports": { "three": "./lib/three/three.module.min.js" } }</script>
+</head>
+<body>
+<div id="juego"></div>
+<div id="hud" class="oculto"></div>
+
+<section class="pantalla visible" id="menu" aria-label="Menú principal">
+  <div class="caja">
+    <h1 class="titulo">Copa <span>Arena</span></h1>
+    <p class="sub">Fútbol 5 en 3D · Hackathon Ready Set Go · JMD Learning</p>
+    <div class="modos">
+      <button class="modo" data-modo="copa"><span class="etiqueta">TORNEO</span><b>Copa Arena</b><small>8 equipos, cuartos, semis y final. Si empatan, penales.</small></button>
+      <button class="modo" data-modo="amistoso"><b>Amistoso</b><small>Un partido rápido contra el rival que elijas.</small></button>
+      <button class="modo" data-modo="penales"><b>Tanda de penales</b><small>Cinco por lado y muerte súbita. Pateas y atajas.</small></button>
+      <button class="modo baggio" data-modo="baggio"><span class="etiqueta">1994</span><b>El penal de Baggio</b><small>Pasadena, la final. ¿Repites la historia o la cambias?</small></button>
+    </div>
+    <div class="opciones">
+      <div class="grupo"><h4>Tu equipo</h4><div class="chips" id="optEquipo"></div></div>
+      <div class="grupo"><h4>Duración</h4><div class="chips" id="optDuracion"></div></div>
+      <div class="grupo"><h4>Dificultad</h4><div class="chips" id="optDificultad"></div></div>
+      <div class="grupo"><h4>Clima</h4><div class="chips" id="optClima"></div></div>
+    </div>
+    <div class="pie"><span><kbd>WASD</kbd> mover</span><span><kbd>Espacio</kbd> pase</span><span><kbd>K</kbd> tiro</span><span><kbd>Shift</kbd> correr</span><span><kbd>C</kbd> cámaras</span><span><kbd>L</kbd> lluvia</span><span>También con mando</span></div>
+  </div>
+</section>
+
+<section class="pantalla" id="copa" aria-label="Copa Arena"><div class="caja" id="copaCaja"></div></section>
+<section class="pantalla" id="resultado" aria-label="Resultado"><div class="caja" id="resultadoCaja"></div></section>
+<section class="pantalla" id="pausa" aria-label="Pausa">
+  <div class="caja" style="text-align:center">
+    <h2 class="titulo">Pausa</h2>
+    <div class="acciones" style="justify-content:center">
+      <button class="btn" id="btnSeguir">Seguir</button>
+      <button class="btn sec" id="btnReiniciar">Reiniciar</button>
+      <button class="btn sec" id="btnSalir">Salir al menú</button>
+    </div>
+  </div>
+</section>
+<div class="compartir" id="compartir"></div>
+<div class="cargando" id="cargando">COPA ARENA</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
