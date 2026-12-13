@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { CAMPO, TIFO } from '../config.js';
+import { logo } from './logos.js';
 
 const L = CAMPO.largo, W = CAMPO.ancho;
 
@@ -47,7 +48,7 @@ function lienzoTifo(imagen) {
   c.font = '900 210px Impact, "Arial Black", system-ui, sans-serif';
   c.lineWidth = 18; c.strokeStyle = '#0b1f3a'; c.strokeText(TIFO.texto, 990, h / 2 - 30);
   c.fillStyle = '#ffffff'; c.fillText(TIFO.texto, 990, h / 2 - 30);
-  c.font = '800 64px Impact, "Arial Black", system-ui, sans-serif';
+  c.font = '800 54px Impact, "Arial Black", system-ui, sans-serif';
   c.fillStyle = '#f2c14e'; c.fillText(TIFO.lema, 990, h / 2 + 120);
   // Estrellas
   c.fillStyle = '#f2c14e';
@@ -85,11 +86,7 @@ export function crearTifo(escena) {
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   // La grada queda «de cabeza» respecto al plano: giramos la imagen 180°.
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(-1, -1); tex.offset.set(1, 1);
-  if (TIFO.imagen) {
-    const img = new Image();
-    img.onload = () => { tex.image = cartulinas(lienzoTifo(img)); tex.needsUpdate = true; };
-    img.src = TIFO.imagen;
-  }
+  if (TIFO.logo) logo(TIFO.logo).then((cara) => { tex.image = cartulinas(lienzoTifo(cara), 280); tex.needsUpdate = true; }).catch(() => {});
   // Misma geometría que la tribuna de fondo (prof 9, alto 6) detrás del arco +X
   const prof = 9, alto = 6, incl = Math.atan2(alto, prof), lado = Math.hypot(alto, prof);
   const g = new THREE.Group();

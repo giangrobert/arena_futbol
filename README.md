@@ -29,7 +29,7 @@ node servidor.mjs        # http://localhost:8080
 
 ## Rúbrica
 - **Narrador**: `src/juego/narrador.js`. Pon tus audios con voz clonada en `audio/` y nómbralos en `NARRADOR` de `src/config.js`; sin audios narra la voz del navegador.
-- **Vallas publicitarias** LED con Pragmatic, Holistec, Benchips, PJG System y JMD Learning (`PATROCINADORES`).
+- **Vallas publicitarias** LED con los logos reales (Pragmatic, Holistec, G Perú, PJG System, Imports King, Anthony Baldoceda), recortados de `img/logos_sponsor.jpeg` (`LOGOS` y `PATROCINADORES` en `src/config.js`).
 - **Cámaras**: TV, jugador, aérea, detrás del arco y penal, más ventana chica y tomas de cine.
 - **Física**: gravedad, aire, efecto Magnus, botes, rodadura, postes, travesaño y red (`src/motor/fisica.js`).
 - **Marcador y reloj** PJG System en pantalla y en la pantalla gigante del estadio.

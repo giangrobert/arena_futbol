@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { VISTAS } from '../motor/camaras.js';
+import { pintarLogos } from '../mundo/logos.js';
 
 const SALIDAS = { banda: 'Saque de banda', corner: 'Tiro de esquina', meta: 'Saque de meta' };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -11,7 +12,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export function crearHud(raiz, { partido, director, eventos }) {
   raiz.innerHTML = `
     <div class="marcador" id="marcador">
-      <div class="pjg">PJG SYSTEM</div>
+      <div class="pjg"><img data-logo="pjg" alt="PJG System"></div>
       <div class="fila">
         <span class="eq"><i id="c0"></i><b id="n0"></b></span>
         <span class="goles" id="goles">0 - 0</span>
@@ -27,12 +28,13 @@ export function crearHud(raiz, { partido, director, eventos }) {
     <div class="aviso" id="aviso"></div>
     <div class="penal-banner" id="penalBanner">
       <small>EL PENAL ES PRESENTADO POR</small>
-      <div class="marcas"><span class="pragmatic">PRAGMATIC</span><em>&amp;</em><span class="holistec">HOLISTEC</span></div>
+      <div class="marcas"><img data-logo="pragmatic" alt="Pragmatic"><em>&amp;</em><img data-logo="holistec" alt="Holistec"></div>
       <b id="penalQuien"></b>
     </div>
     <aside class="benchips" id="benchips"></aside>
     <div class="ayuda" id="ayuda"></div>`;
   const $ = (id) => raiz.querySelector('#' + id);
+  pintarLogos(raiz);
   const el = { goles: $('goles'), reloj: $('reloj'), cam: $('cam'), clima: $('clima'), etapa: $('etapa'), pot: $('potencia'), aviso: $('aviso'),
     anuncio: $('anuncioGol'), penales: $('penales'), banner: $('penalBanner'), quien: $('penalQuien'), bench: $('benchips'), ayuda: $('ayuda'), pip: $('pip'), pipNombre: $('pipNombre') };
   let avisoHasta = 0, anuncioHasta = 0, bannerHasta = 0;

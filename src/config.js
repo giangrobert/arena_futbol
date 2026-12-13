@@ -44,19 +44,34 @@ export const BAGGIO = {
   amarillo: { id: 'bra', nombre: 'Brasil', corto: 'BRA', camiseta: '#f6d32d', detalle: '#1d8a43', short: '#1d4fa0', medias: '#ffffff', piel: 2, ata: 90, def: 86, vel: 84, arq: 88 },
 };
 
-// Vallas publicitarias: texto o { imagen: 'img/logo.png', fondo: '#fff' }.
+// Hoja con los logos de los patrocinadores y dónde está cada uno: [x, y, ancho, alto] en píxeles.
+export const LOGOS = {
+  hoja: 'img/logos_sponsor.jpeg',
+  recortes: {
+    pragmatic: [22, 148, 348, 120],
+    holistec: [480, 126, 166, 166],
+    gperu: [766, 124, 326, 170],
+    pjg: [28, 404, 336, 106],
+    imports: [488, 382, 148, 148],
+    anthony: [760, 398, 336, 120],
+    anthonyCara: [767, 403, 108, 108],
+  },
+};
+
+// Vallas publicitarias: logo (clave de LOGOS.recortes) o solo texto.
 export const PATROCINADORES = [
-  { texto: 'PRAGMATIC', fondo: '#0d1b2a', tinta: '#4cc9f0' },
-  { texto: 'HOLISTEC', fondo: '#f4f1e8', tinta: '#1b4332' },
+  { texto: 'PRAGMATIC', logo: 'pragmatic', fondo: '#ffffff', tinta: '#111111' },
+  { texto: 'HOLISTEC', logo: 'holistec', fondo: '#0b1554', tinta: '#ffffff' },
   { texto: 'BENCHIPS', fondo: '#ffb703', tinta: '#1d1d1d' },
-  { texto: 'PJG SYSTEM', fondo: '#111827', tinta: '#f2c14e' },
-  { texto: 'JMD LEARNING', fondo: '#ffffff', tinta: '#1e3a8a' },
-  { texto: 'COPA ARENA 2026', fondo: '#7c1d2c', tinta: '#ffffff' },
+  { texto: 'PJG SYSTEM', logo: 'pjg', fondo: '#ffffff', tinta: '#16245c' },
+  { texto: 'G PERÚ', logo: 'gperu', fondo: '#10141f', tinta: '#ffffff' },
+  { texto: 'IMPORTS KING', logo: 'imports', fondo: '#ffffff', tinta: '#111111' },
+  { texto: 'ANTHONY BALDOCEDA', logo: 'anthony', fondo: '#ffffff', tinta: '#111111' },
+  { texto: 'JMD LEARNING', fondo: '#1e3a8a', tinta: '#ffffff' },
 ];
 
-// Tifo gigante en la tribuna detrás del arco de los penales.
-// imagen opcional: pon una foto en img/ y escribe su ruta, p. ej. 'img/anthony.png'.
-export const TIFO = { texto: 'ANTHONY', lema: 'EL JURADO DE LA ARENA', imagen: null };
+// Tifo gigante en la tribuna detrás del arco de los penales: la cara sale de la hoja de logos.
+export const TIFO = { texto: 'ANTHONY', lema: 'BALDOCEDA · EL JURADO DE LA ARENA', logo: 'anthonyCara' };
 
 // Narrador con tu voz clonada: pon tus audios en audio/ y nómbralos aquí.
 // Si una lista está vacía, narra la voz del navegador con el texto de respaldo.

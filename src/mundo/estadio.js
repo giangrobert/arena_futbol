@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CAMPO, ARCO, AREA, PUNTO_PENAL, PATROCINADORES } from '../config.js';
 import { crearTifo } from './tifo.js';
+import { logo } from './logos.js';
 
 const L = CAMPO.largo, W = CAMPO.ancho;
 
@@ -127,11 +128,12 @@ function crearVallas(escena) {
       c.fillStyle = p.fondo || '#0f2740'; c.fillRect(x, 0, ancho, h);
       c.fillStyle = p.tinta || '#fff'; c.font = '900 72px Impact, "Arial Black", system-ui, sans-serif';
       c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(p.texto, x + ancho / 2, h / 2 + 4);
-      if (p.imagen) {
-        const img = new Image();
-        img.onload = () => { c.fillStyle = p.fondo || '#fff'; c.fillRect(x, 0, ancho, h); const k = Math.min((ancho - 20) / img.width, (h - 16) / img.height); c.drawImage(img, x + ancho / 2 - img.width * k / 2, h / 2 - img.height * k / 2, img.width * k, img.height * k); tex.needsUpdate = true; };
-        img.src = p.imagen;
-      }
+      if (p.logo) logo(p.logo).then((img) => {
+        c.fillStyle = p.fondo || '#fff'; c.fillRect(x, 0, ancho, h);
+        const k = Math.min((ancho - 60) / img.width, (h - 10) / img.height);
+        c.drawImage(img, x + ancho / 2 - img.width * k / 2, h / 2 - img.height * k / 2, img.width * k, img.height * k);
+        tex.needsUpdate = true; for (const t of texturas) t.needsUpdate = true;
+      }).catch(() => {});
     });
   });
   tex.wrapS = THREE.RepeatWrapping;
