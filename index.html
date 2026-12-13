@@ -76,7 +76,7 @@
   .benchips .vacio { padding: 6px 12px; color: #9fb0c8; }
 
   /* Pantallas (menú, copa, resultado, pausa) */
-  .pantalla { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 24px; background: radial-gradient(ellipse at 30% 20%, rgba(11,18,32,.55), rgba(11,18,32,.88)); overflow: auto; }
+  .pantalla { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; padding: 24px; background: radial-gradient(ellipse at 30% 20%, rgba(11,18,32,.55), rgba(11,18,32,.88)); overflow: auto; }
   .pantalla.visible { display: flex; }
   .caja { width: min(1040px, 96vw); margin: auto; }
   .titulo { font: 900 clamp(44px, min(9vw, 13vh), 112px)/.9 var(--titulo); letter-spacing: .01em; margin: 0; text-transform: uppercase; }
@@ -126,7 +126,7 @@
   .cruce .pierde { opacity: .5; }
   .trofeo { text-align: center; font: 900 30px var(--titulo); color: var(--oro); }
   .trofeo svg { display: block; margin: 0 auto 6px; }
-  .compartir { position: fixed; right: 16px; top: 16px; width: 330px; padding: 14px; background: #ffb703; color: #1d1d1d; border-radius: 14px; box-shadow: 0 16px 50px rgba(0,0,0,.45); display: none; pointer-events: auto; }
+  .compartir { z-index: 12; position: fixed; right: 16px; top: 16px; width: 330px; padding: 14px; background: #ffb703; color: #1d1d1d; border-radius: 14px; box-shadow: 0 16px 50px rgba(0,0,0,.45); display: none; pointer-events: auto; }
   .compartir.visible { display: block; }
   .compartir b { font: 900 24px var(--titulo); }
   .compartir video { width: 100%; border-radius: 8px; margin: 8px 0; background: #000; }
@@ -138,6 +138,7 @@
   @media (max-width: 900px) { #sponsors { grid-template-columns: repeat(3, 1fr); } .modos { grid-template-columns: 1fr 1fr; } .opciones { grid-template-columns: 1fr 1fr; } .llave { grid-template-columns: 1fr 1fr; } .benchips { width: 240px; } }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
+<link rel="stylesheet" href="./css/efectos.css">
 <script type="importmap">{ "imports": { "three": "./lib/three/three.module.min.js" } }</script>
 </head>
 <body>
@@ -145,6 +146,7 @@
 <div id="hud" class="oculto"></div>
 
 <section class="pantalla visible" id="menu" aria-label="Menú principal">
+  <div class="flotantes" id="flotantes" aria-hidden="true"></div>
   <div class="caja">
     <h1 class="titulo">Copa <span>Arena</span></h1>
     <p class="sub">Fútbol 5 en 3D · Hackathon Ready Set Go · JMD Learning</p>
@@ -178,6 +180,8 @@
   </div>
 </section>
 <div class="compartir" id="compartir"></div>
+<div id="trans" aria-hidden="true"></div>
+<section id="entrada" aria-label="Entrada"></section>
 <div class="cargando" id="cargando">COPA ARENA</div>
 <script type="module" src="./src/main.js"></script>
 </body>

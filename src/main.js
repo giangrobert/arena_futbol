@@ -13,6 +13,7 @@ import { crearSonido } from './juego/sonido.js';
 import { crearNarrador } from './juego/narrador.js';
 import { crearGrabador } from './juego/grabador.js';
 import { Copa } from './juego/torneo.js';
+import { iniciarEntrada, transicion, activarParalaje, balonesFlotantes } from './juego/transiciones.js';
 
 // ---------------------------------------------------------------- escena
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -107,13 +108,17 @@ $('sponsors').innerHTML = PATROCINADORES.filter((p) => p.logo).map((p) =>
 $('menu').addEventListener('click', (e) => {
   const b = e.target.closest('.modo'); if (!b) return;
   sonido.despertar();
+  transicion(() => elegirModo(b.dataset.modo));
+});
+function elegirModo(modo) {
+  const b = { dataset: { modo } };
   const mio = equipo(app.opciones.equipo);
   const rival = () => { const otros = EQUIPOS.filter((x) => x.id !== mio.id); return otros[(Math.random() * otros.length) | 0]; };
   if (b.dataset.modo === 'amistoso') { app.modo = 'amistoso'; empezarPartido({ local: mio, visita: rival(), etapa: 'AMISTOSO' }); }
   if (b.dataset.modo === 'penales') { app.modo = 'penales'; clima.poner(app.opciones.clima === 'lluvia' ? 1 : 0); empezarTanda({ local: mio, visita: rival() }); }
   if (b.dataset.modo === 'baggio') introBaggio();
   if (b.dataset.modo === 'copa') { app.modo = 'copa'; app.copa = Copa.cargar(mio.id) || new Copa(mio.id); verCopa(); }
-});
+}
 
 // ---------------------------------------------------------------- Copa Arena
 function verCopa(mensaje = '') {
@@ -131,15 +136,15 @@ function verCopa(mensaje = '') {
       <button class="btn sec" id="btnMenuCopa">Menú</button>
     </div>`;
   mostrar('copa');
-  $('btnJugarCopa')?.addEventListener('click', () => {
+  $('btnJugarCopa')?.addEventListener('click', () => transicion(() => {
     app.cruce = cruce;
     const local = c.equipo(c.tuyo), visita = c.equipo(cruce.a === c.tuyo ? cruce.b : cruce.a);
     empezarPartido({ local, visita, eliminatoria: true, etapa: c.nombreRonda().toUpperCase() });
-  });
+  }));
   $('btnSimularCopa')?.addEventListener('click', () => { c.simularCruce(cruce); c.completarRonda(); verCopa(); });
   $('btnSeguirCopa')?.addEventListener('click', () => { c.simularTodo(); verCopa(); });
   $('btnNuevaCopa')?.addEventListener('click', () => { app.copa = new Copa(app.opciones.equipo); verCopa(); });
-  $('btnMenuCopa')?.addEventListener('click', fondoMenu);
+  $('btnMenuCopa')?.addEventListener('click', () => transicion(fondoMenu));
   if (campeon) {
     estadio.publico.festejar(8);
     if (campeon === c.tuyo) narrador.decir('campeon', `¡${c.equipo(campeon).nombre} es campeón de la Copa Arena! ¡Qué torneo!`, true);
@@ -180,9 +185,9 @@ function introBaggio() {
     });
     app.historia = historia;
   };
-  $('btnHistoria').onclick = () => jugar(true);
-  $('btnCambiar').onclick = () => jugar(false);
-  $('btnMenuB').onclick = fondoMenu;
+  $('btnHistoria').onclick = () => transicion(() => jugar(true));
+  $('btnCambiar').onclick = () => transicion(() => jugar(false));
+  $('btnMenuB').onclick = () => transicion(fondoMenu);
 }
 
 // ---------------------------------------------------------------- eventos del juego
@@ -214,8 +219,7 @@ eventos.on('final', ({ marcador, penales, ganador }) => {
   if (g !== null) estadio.publico.festejar(5);
   hud.avisar(penales ? `${d[g].nombre} gana ${penales[g]}-${penales[1 - g]} en penales` : `Final ${marcador[0]} - ${marcador[1]}`, 'gol', 5);
   setTimeout(() => {
-    if (app.modo === 'copa' && app.cruce) return terminarCopa();
-    pantallaFinal(marcador, penales, g);
+    transicion(() => (app.modo === 'copa' && app.cruce ? terminarCopa() : pantallaFinal(marcador, penales, g)));
   }, app.modo === 'baggio' ? 7500 : 4500);
 });
 
@@ -234,12 +238,12 @@ function pantallaFinal(marcador, penales, g) {
       <button class="btn sec" id="btnMenuR">Menú</button>
     </div>`;
   mostrar('resultado');
-  $('btnOtra').onclick = () => {
+  $('btnOtra').onclick = () => transicion(() => {
     if (baggio) return introBaggio();
     if (app.modo === 'penales') return empezarTanda({ local: d[0], visita: d[1] });
     empezarPartido({ local: d[0], visita: d[1], etapa: 'AMISTOSO' });
-  };
-  $('btnMenuR').onclick = fondoMenu;
+  });
+  $('btnMenuR').onclick = () => transicion(fondoMenu);
 }
 
 // Penales: anuncio de Pragmatic y Holistec, Benchips, cámaras y cámara lenta para Baggio
@@ -304,7 +308,7 @@ let pausado = false;
 function pausar(si) { pausado = si; $('pausa').classList.toggle('visible', si); }
 $('btnSeguir').onclick = () => pausar(false);
 $('btnReiniciar').onclick = () => { pausar(false); if (app.modo === 'baggio') introBaggio(); else if (partido.tanda && app.modo === 'penales') empezarTanda({ local: partido.datos[0], visita: partido.datos[1] }); else empezarPartido({ local: partido.datos[0], visita: partido.datos[1], eliminatoria: partido.eliminatoria, etapa: hud.etapa }); };
-$('btnSalir').onclick = () => { pausar(false); fondoMenu(); };
+$('btnSalir').onclick = () => transicion(() => { pausar(false); fondoMenu(); });
 
 // ---------------------------------------------------------------- bucle de paso fijo (1/120 s)
 const PASO = 1 / 120;
@@ -338,6 +342,9 @@ function cuadro(ahora) {
 }
 
 fondoMenu();
+balonesFlotantes($('flotantes'), 8);
+activarParalaje();
+iniciarEntrada({ alEntrar() { sonido.despertar(); sonido.silbato(); sonido.ola(0.4, 3); } });
 $('cargando').remove();
 requestAnimationFrame((t) => { antes = t; cuadro(t); });
 window.ARENA = { partido, director, clima, app, estadio, eventos, iniciarTanda };

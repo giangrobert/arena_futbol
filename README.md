@@ -35,6 +35,9 @@ node servidor.mjs        # http://localhost:8080
 - **Marcador y reloj** PJG System en pantalla y en la pantalla gigante del estadio.
 - **Criterios sorpresa**: clima sol → lluvia; el penal de Baggio; el penal con anuncio de Pragmatic y Holistec, tifo de Anthony, PJG System anunciando el gol, panel Benchips con estadísticas y ¡Gol Benchips! grabado y compartible.
 
+## Diseño
+Entrada animada (el balón rueda y se queda como la «O» de COPA; al entrar hace zoom a cámara), transiciones entre pantallas con un telón diagonal y balones en tres profundidades (paralaje), y menú con capas que siguen al mouse. Todo en `src/juego/transiciones.js` y `css/efectos.css`; respeta `prefers-reduced-motion`.
+
 ## Estructura
 ```
 src/motor/   entrada, física del balón, cámaras
