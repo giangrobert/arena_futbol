@@ -1,3 +1,10 @@
 node_modules/
 dist/
 .DS_Store
+# Voz: grabaciones personales y archivos intermedios (no se publican)
+herramientas/voz/muestras/
+herramientas/voz/muestras_limpias/
+herramientas/voz/muestras_variantes/
+herramientas/voz/xtts/
+herramientas/voz/seedvc/
+herramientas/voz/__pycache__/
