@@ -38,13 +38,19 @@ export function crearClima({ escena, renderer, sol, hemi, sonido }) {
   gotas.frustumCulled = false;
   escena.add(gotas);
 
-  const c = { nivel: 0, objetivo: 0, rayo: 0, t: 0 };
+  const c = { nivel: 0, objetivo: 0, rayo: 0, t: 0, gotas: N };   // gotas: cuántas se dibujan (lo ajusta la calidad)
   const viento = new THREE.Vector3(1.6, -24, 0.8);
 
   c.llover = (si = true) => { c.objetivo = si ? 1 : 0; };
   c.alternar = () => { c.llover(c.objetivo < 0.5); return c.objetivo > 0.5; };
   c.poner = (n) => { c.nivel = c.objetivo = n; aplicar(); };
   c.reiniciar = () => c.poner(0);
+  // Hora del día: cambia la luz «de base» sobre la que actúa la lluvia
+  c.ambiente = (a) => {
+    base.sol = a.sol; base.solColor.set(a.solColor); base.hemi = a.hemi; base.hemiCielo.set(a.hemiCielo);
+    base.niebla.set(a.niebla); base.exp = a.exp;
+    aplicar();
+  };
 
   function aplicar() {
     const t = c.nivel, s = t * t * (3 - 2 * t);
@@ -75,8 +81,9 @@ export function crearClima({ escena, renderer, sol, hemi, sonido }) {
     if (c.nivel !== antes || c.rayo > 0 || c.nivel > 0) aplicar();
     if (!gotas.visible) return;
     const cx = camara.position.x, cz = camara.position.z;
-    const caida = (c.t * -viento.y);
-    for (let i = 0; i < N; i++) {
+    const caida = (c.t * -viento.y), n = Math.min(N, c.gotas);
+    geo.setDrawRange(0, n * 2);
+    for (let i = 0; i < n; i++) {
       const sx = semilla[i * 3], sy = semilla[i * 3 + 1], sz = semilla[i * 3 + 2];
       const y = CAJA.y - ((sy + caida) % CAJA.y);
       const arrastre = (CAJA.y - y) / -viento.y;

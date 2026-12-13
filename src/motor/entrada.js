@@ -9,6 +9,8 @@ export const TECLAS = {
   cambiar: ['KeyQ', 'Boton4'],
   camara: ['KeyC', 'Boton3'],
   clima: ['KeyL'],
+  calidad: ['KeyG'],
+  pip: ['KeyV'],
   pausa: ['KeyP', 'Escape', 'Boton9'],
   sonido: ['KeyM'],
   cam1: ['Digit1'], cam2: ['Digit2'], cam3: ['Digit3'], cam4: ['Digit4'], cam5: ['Digit5'],
