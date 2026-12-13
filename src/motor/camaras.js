@@ -32,13 +32,21 @@ export const VISTAS = {
       if (d && Math.abs(b.x) < 12) lado = d.ataca;
       if (Math.abs(b.x) > 12 || cam.userData.lado === undefined) cam.userData.lado = lado;
       pos.set(cam.userData.lado * (L / 2 + 7), 3.4, lim(b.z * 0.25, -4, 4));
-      mira.set(b.x, Math.max(0.6, b.y), b.z);
+      mira.set(lim(b.x, -L / 2 + 1, L / 2 - 1), lim(b.y, 0.6, 2.6), lim(b.z, -W / 2, W / 2));   // si el balón se va a la tribuna, la cámara se queda mirando la cancha
     },
     rapidez: 3,
   },
   penal: {
     nombre: 'Penal', fov: 38,
     meta(p, pos, mira) {
+      const o = p.tanda?.origen;
+      if (o) {                                            // tiro libre: detrás del balón, mirando al arco
+        const dx = L / 2 - o.x, dz = -o.z, d = Math.hypot(dx, dz);
+        pos.set(o.x - (dx / d) * 8 + (dz / d) * 0.8, 2.5, o.z - (dz / d) * 8 - (dx / d) * 0.8); mira.set(L / 2 + 1, 1.2, 0);
+        const q = p.balon.p;
+        if (q.x > o.x + 1) mira.lerp(new THREE.Vector3(q.x, Math.max(1, q.y), q.z), 0.25);
+        return;
+      }
       const xs = L / 2 - PUNTO_PENAL;
       pos.set(xs - 8.5, 2.3, 0.6); mira.set(L / 2 + 1, 1.15, 0);
       const b = p.balon.p;
@@ -51,6 +59,11 @@ export const VISTAS = {
     nombre: 'Primer plano', fov: 30, oculta: true,
     meta(p, pos, mira) { const j = p.foco || p.activo; const f = j.adelante; pos.set(j.p.x + f.x * 3.2 + 0.6, 1.75, j.p.z + f.z * 3.2 + 0.4); mira.set(j.p.x, 1.45, j.p.z); },
     rapidez: 3,
+  },
+  paseo: {                                               // recorrido por el estadio vacío (menú)
+    nombre: 'Paseo', fov: 52, oculta: true,
+    meta(p, pos, mira, cam, t) { const a = t * 0.11; pos.set(Math.cos(a) * 20, 7.5 + Math.sin(t * 0.07) * 2.5, Math.sin(a) * 12); mira.set(-Math.cos(a) * 16, 4.5, -Math.sin(a) * 11); },
+    rapidez: 2,
   },
   grua: {
     nombre: 'Grúa', fov: 45, oculta: true,
@@ -70,11 +83,16 @@ export class Director {
       this.camaras[k] = c;
     }
     this.principal = 'tv'; this.chica = 'arco'; this.pip = true;
+    this.pipModo = 'auto'; this.pipInteres = 0;
+    this.pipPermitida = true;   // la calidad baja apaga la cámara chica (ahorra dibujar la escena otra vez)
     this.forzada = null; this.t = 0;
     this.pos = new THREE.Vector3(); this.mira = new THREE.Vector3();
   }
   get activa() { return this.forzada ? this.forzada.clave : this.principal; }
   get camara() { return this.camaras[this.activa]; }
+  // La cámara chica solo aparece cuando aporta: en «auto», si el balón está cerca de un arco, tras un gol
+  // o en los penales. pipModo: 'auto' | 'siempre' | 'no' (tecla V).
+  get pipVisible() { return this.pip && this.pipPermitida && this.chica !== this.activa && (this.pipModo === 'siempre' || (this.pipModo === 'auto' && this.pipInteres > 0)); }
 
   elegir(clave) { if (!VISTAS[clave]) return; if (clave === this.chica) this.chica = this.principal; this.principal = clave; this.forzada = null; this.camaras[clave].userData.primera = true; }
   siguiente() { this.elegir(this.claves[(this.claves.indexOf(this.principal) + 1) % this.claves.length]); }
@@ -82,9 +100,11 @@ export class Director {
   soltar() { this.forzada = null; }
 
   actualizar(dt, partido) {
+    const cerca = partido.tanda || partido.estado === 'gol' || Math.abs(partido.balon.p.x) > L / 2 - 12;
+    this.pipInteres = cerca ? 1.5 : Math.max(0, this.pipInteres - dt);      // se queda 1,5 s más y se va
     this.t += dt;
     if (this.forzada && this.t > this.forzada.hasta) this.forzada = null;
-    for (const k of new Set([this.activa, this.chica])) {
+    for (const k of new Set(this.pipVisible ? [this.activa, this.chica] : [this.activa])) {
       const v = VISTAS[k], cam = this.camaras[k];
       v.meta(partido, this.pos, this.mira, cam, this.t);
       const u = cam.userData;
@@ -95,13 +115,13 @@ export class Director {
   }
 
   // Rectángulo de la ventana chica (px CSS, y desde arriba)
-  rectChica(w, h) { const cw = Math.round(Math.min(w * 0.24, 340)), ch = Math.round(cw * 9 / 16); return { x: w - cw - 14, y: 70, w: cw, h: ch }; }
+  rectChica(w, h) { const cw = Math.round(Math.min(w * 0.18, 260)), ch = Math.round(cw * 9 / 16); return { x: w - cw - 16, y: 62, w: cw, h: ch }; }
 
   dibujar() {
     const r = this.renderer, cv = r.domElement, w = cv.clientWidth, h = cv.clientHeight;
     const cam = this.camara; cam.aspect = w / h; cam.updateProjectionMatrix();
     r.setScissorTest(false); r.setViewport(0, 0, w, h); r.render(this.escena, cam);
-    if (this.pip && this.chica !== this.activa) {
+    if (this.pipVisible) {
       const q = this.rectChica(w, h), c2 = this.camaras[this.chica];
       c2.aspect = q.w / q.h; c2.updateProjectionMatrix();
       const y = h - q.y - q.h;

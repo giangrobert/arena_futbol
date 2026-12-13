@@ -6,6 +6,9 @@
 // Mucha potencia = el balón sube: con la barra al tope se va por arriba, como Baggio en 1994.
 // Si atajas tú: ← → elige el lado al que se tira el arquero (Espacio: quedarse al medio).
 //
+// libre: true convierte la tanda en tiros libres: el balón sale de un punto distinto cada vez
+// (14 a 19 m del arco) y dos rivales forman barrera tapando el primer palo.
+//
 // guion (opcional, para el homenaje a Baggio): { tirador, auto, forzar: { z, y, fuerza }, buzo, lento }
 
 import * as THREE from 'three';
@@ -21,7 +24,8 @@ const azar = (a, b) => a + Math.random() * (b - a);
 export const alturaPorPotencia = (f) => 0.25 + 1.45 * f * f + (f > 0.88 ? (f - 0.88) * 14 : 0);
 
 export class Tanda {
-  constructor(partido, { primero = 0, previos = null, guion = null } = {}) {
+  constructor(partido, { primero = 0, previos = null, guion = null, libre = false } = {}) {
+    this.libre = libre; this.barrera = []; this.origen = null;
     this.p = partido; this.ev = partido.ev;
     this.tiros = previos ? [previos[0].map((g) => historico(g)), previos[1].map((g) => historico(g))] : [[], []];
     this.primero = primero; this.guion = guion;
@@ -48,8 +52,14 @@ export class Tanda {
     this.actual = g;
     const s = p.equipos[eq][g?.tirador ?? ORDEN[n % 5]], k = p.equipos[1 - eq][0];
     this.tirador = s; this.arquero = k; this.equipo = eq;
-    const xs = L / 2 - PUNTO_PENAL;
-    b.colocar(xs, 0); b.quieto = false; b.dueno = null; b.ultimo = null;
+    let xs = L / 2 - PUNTO_PENAL, zs = 0;
+    this.barrera = []; this.origen = null; this.enBarrera = false;
+    if (this.libre) {                                     // punto del tiro libre: alterna de lado
+      const t = this.tiros[0].length + this.tiros[1].length;
+      xs = L / 2 - azar(14, 19); zs = (t % 2 ? -1 : 1) * azar(2, 7.5);
+      this.origen = new THREE.Vector3(xs, 0, zs);
+    }
+    b.colocar(xs, zs); b.quieto = false; b.dueno = null; b.ultimo = null;
     let fila = [0, 0];
     for (const j of p.todos) {
       j.accion = null; j.sostiene = false; j.v.set(0, 0, 0); j.quiere.set(0, 0, 0); j.enfriar = 0; j.sprint = false;
@@ -60,10 +70,18 @@ export class Tanda {
       j.yaw = Math.PI / 2; j.mira = b.p;
     }
     for (const j of p.todos) j.pose = null;
-    s.p.set(xs - 2.8, 0, -1.2); s.yaw = Math.atan2(2.8, 1.2); s.mira = b.p;
+    const atras = this.libre ? 4.4 : 3.2, costado = this.libre ? 1.7 : 1.3;   // carrera en diagonal, más larga en el tiro libre
+    s.p.set(xs - atras, 0, zs - costado); s.yaw = Math.atan2(atras, costado); s.mira = b.p;
+    if (this.libre) {                                     // barrera a 5,5 m, sobre la línea balón → primer palo
+      const lado = Math.sign(zs) || 1, gx = L / 2 - xs, gz = lado * 1.35 - zs, gd = Math.hypot(gx, gz);
+      const ux = gx / gd, uz = gz / gd;
+      this.barrera = [p.equipos[1 - eq][1], p.equipos[1 - eq][2]];
+      this.barrera.forEach((j, i) => { j.p.set(xs + ux * 5.5 - uz * (i - 0.5) * 0.62, 0, zs + uz * 5.5 + ux * (i - 0.5) * 0.62); j.yaw = Math.atan2(-ux, -uz); j.mira = b.p; });
+      this.primerPalo = lado;
+    }
     k.p.set(L / 2 - 0.25, 0, 0); k.yaw = -Math.PI / 2; k.mira = b.p;
     p.activo = s; p.foco = s; this.reticula.visible = false;
-    this.fase = 'anuncio'; this.t = 0; this.apunta = 0; this.buzo = 0; this.carga = null; this.poste = false; this.tLinea = null;
+    this.fase = 'anuncio'; this.t = 0; this.apunta = 0; this.buzo = 0; this.carga = null; this.poste = false; this.tLinea = null; this.atajado = false;
     this.ev.emitir('penalPrepara', { equipo: eq, tirador: s, numero: n + 1, guion: g });
   }
 
@@ -103,20 +121,28 @@ export class Tanda {
           if ((m.tiroSuelta && this.carga !== null) || this.t > 15) this.lanzar(this.apunta, this.carga ?? 0.6);
         } else if (this.t > (this.actual ? 1.2 : azar(1.2, 1.8))) {
           const centro = Math.random() < 0.14;
-          this.lanzar(centro ? azar(-0.25, 0.25) : (Math.random() < 0.5 ? -1 : 1) * azar(0.45, 1), azar(0.45, 0.86));
+          if (this.libre) this.lanzar((Math.random() < 0.88 ? -this.primerPalo : this.primerPalo) * azar(0.3, 1), azar(0.5, 0.86));
+          else this.lanzar(centro ? azar(-0.25, 0.25) : (Math.random() < 0.5 ? -1 : 1) * azar(0.45, 1), azar(0.45, 0.86));
         }
         const r = this.reticula;
-        r.visible = this.usuarioTira;
+        r.visible = this.usuarioTira && this.fase === 'apuntar';
         r.position.set(L / 2 + 0.03, Math.min(alturaPorPotencia(this.carga ?? 0.55), 3.2), this.apunta * (ARCO.ancho / 2 - 0.3));
         r.material.color.set(alturaPorPotencia(this.carga ?? 0.55) > ARCO.alto - 0.1 ? '#ef4f4f' : '#f2c14e');
         break;
       }
       case 'carrera': {
-        const tx = b.p.x - 0.42, tz = b.p.z, dx = tx - s.p.x, dz = tz - s.p.z, d = Math.hypot(dx, dz);
-        if (d < 0.3 || this.t > 1.8) {
-          s.p.set(tx, 0, tz); s.v.set(0, 0, 0); s.quiere.set(0, 0, 0); s.yaw = Math.PI / 2;
+        const tx = b.p.x - 0.42, tz = b.p.z - (this.libre ? 0.05 : 0), dx = tx - s.p.x, dz = tz - s.p.z, d = Math.hypot(dx, dz);
+        // Un instante quieto mirando el arco, pasos cortos y aceleración hasta el balón
+        const PAUSA = 0.5;
+        if (this.t < PAUSA) { s.quiere.set(0, 0, 0); s.sprint = false; s.pose = 'saltito'; break; }
+        if (s.pose === 'saltito') s.pose = null;
+        if (d < 0.3 || this.t > 3.4) {
+          s.p.set(tx, 0, tz); s.v.set(0, 0, 0); s.quiere.set(0, 0, 0); s.yaw = Math.PI / 2; s.sprint = false;
           this.patear();
-        } else s.quiere.set((dx / d) * 5.2, 0, (dz / d) * 5.2);
+        } else {
+          const k = Math.min(1, (this.t - PAUSA) / 0.8), vel = 2.2 + 4.3 * k * k;
+          s.sprint = k > 0.6; s.quiere.set((dx / d) * vel, 0, (dz / d) * vel);
+        }
         break;
       }
       case 'patada':
@@ -125,8 +151,14 @@ export class Tanda {
         break;
       case 'vuelo':
         if (b.cruce && this.tLinea === null) this.tLinea = this.t;
+        if (k.sostiene || k.accion?.resuelto) this.atajado = true;
+        for (const j of this.barrera) {                   // el balón pega en la barrera
+          if (!this.enBarrera && b.p.y < 1.85 && Math.hypot(b.p.x - j.p.x, b.p.z - j.p.z) < 0.4) {
+            this.enBarrera = true; b.v.set(-b.v.x * 0.25, azar(1, 3), azar(-4, 4)); b.w.set(0, 0, 0); this.ev.emitir('poste', {});
+          }
+        }
         if (b.gol === 1 && b.p.x > L / 2 + R) this.resolver(true);
-        else if (this.t > 2.4 || (k.sostiene && this.t > 0.7)) this.resolver(false);
+        else if (this.t > (this.libre ? 3 : 2.4) || ((this.atajado || this.enBarrera) && this.t > 1.1)) this.resolver(false);
         break;
       case 'resultado':
         if (this.t > (this.actual ? 6 : 2.6)) this.siguiente();
@@ -154,7 +186,7 @@ export class Tanda {
     zt += azar(-1, 1) * err * 0.7; yt += azar(-1, 1) * 0.15 * f;
     if (g?.forzar) { zt = g.forzar.z; yt = g.forzar.y; f = g.forzar.fuerza; }
     yt = Math.max(R, yt);
-    const v0 = 17 + 13 * f, d = L / 2 - b.p.x, T = d / v0;
+    const v0 = this.libre ? 19 + 9 * f : 17 + 13 * f, d = L / 2 - b.p.x, T = d / v0;
     this.vel = velocidadHacia(d, yt - R, zt - b.p.z, T);
     this.giro = new THREE.Vector3(0, -lateral * 3, 0);
     this.objetivo = { z: zt, y: yt };
@@ -181,14 +213,14 @@ export class Tanda {
       if (this.arquero !== k) return;
       k.accion = { tipo: 'estirada', t: 0, lado: lado || 0.001, vz, ataja, resuelto: false };
       k.v.set(0, 0, 0);
-    }, 120);
+    }, this.libre ? Math.max(120, (T - 0.5) * 1000) : 120);
     this.ev.emitir('penalPatada', { guion: g, fuerza: f, kmh: Math.round(this.vel.length() * 3.6) });
   }
 
   resolver(gol) {
     const p = this.p, b = p.balon, s = this.tirador, k = this.arquero, c = b.cruce, o = this.objetivo;
-    const atajado = !gol && (k.sostiene || k.accion?.resuelto);
-    const resultado = gol ? '¡GOL!' : atajado ? 'ATAJADO' : this.poste ? 'AL PALO' : (c && c.y >= ARCO.alto) || o.y > ARCO.alto + 0.2 ? 'POR ARRIBA' : 'AFUERA';
+    const atajado = !gol && this.atajado;
+    const resultado = gol ? '¡GOL!' : this.enBarrera ? 'EN LA BARRERA' : atajado ? 'ATAJADO' : this.poste ? 'AL PALO' : (c && c.y >= ARCO.alto) || o.y > ARCO.alto + 0.2 ? 'POR ARRIBA' : 'AFUERA';
     const dir = o.z > 0.8 ? 'Derecha' : o.z < -0.8 ? 'Izquierda' : 'Centro';
     const alto = o.y > 1.4 ? ' arriba' : o.y < 0.6 ? ' rasante' : ' a media altura';
     const registro = {

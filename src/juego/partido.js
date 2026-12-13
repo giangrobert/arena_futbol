@@ -52,6 +52,8 @@ function crearBalon3d() {
   return m;
 }
 
+const MANO = new THREE.Vector3(), MANO2 = new THREE.Vector3();
+
 export class Partido {
   constructor(escena, eventos) {
     this.escena = escena; this.ev = eventos;
@@ -67,6 +69,7 @@ export class Partido {
     this.carga = null; this.receptor = null;
     this.mando = { dir: V(), sprint: false, pase: false, tiroMantiene: false, tiroSuelta: false, cambiar: false };
     this.marca = crearMarca(escena);
+    this.sombras = crearSombras(escena, this.todos.length + 1);
     this.vestir();
     this.activo = this.equipos[0][4];
     this.saqueInicial(0);
@@ -85,11 +88,11 @@ export class Partido {
     const [a, b] = this.datos;
     for (const j of this.todos) {
       const d = this.datos[j.equipo];
-      if (j.cuerpo) { this.escena.remove(j.cuerpo.raiz); }
+      if (j.cuerpo) { this.escena.remove(j.cuerpo.raiz); j.cuerpo.liberar(); }
       const arqColor = ARQUEROS[(j.equipo * 2 + (a.id === b.id ? 1 : 0) + (d.id?.charCodeAt(0) || 0)) % ARQUEROS.length];
       j.cuerpo = crearJugador3d(j.arquero
         ? { camiseta: arqColor, detalle: '#111111', short: '#1b1b1b', medias: arqColor, guantes: GUANTES[j.equipo], numero: FORMACION[j.i].numero, semilla: j.i + j.equipo * 5, piel: d.piel + j.i }
-        : { camiseta: d.camiseta, detalle: d.detalle, short: d.short, medias: d.medias, numero: FORMACION[j.i].numero, semilla: j.i + j.equipo * 5, piel: d.piel + j.i });
+        : { camiseta: d.camiseta, detalle: d.detalle, short: d.short, medias: d.medias, diseno: d.diseno, numero: FORMACION[j.i].numero, semilla: j.i + j.equipo * 5, piel: d.piel + j.i });
       this.escena.add(j.cuerpo.raiz);
       // Atributos: la velocidad del equipo y la dificultad cambian lo rápido que corren
       const cpu = j.equipo !== this.usuario || this.autopiloto;
@@ -179,7 +182,7 @@ export class Partido {
     if (r.t > (r.tipo === 'inicio' ? 1.3 : 3.5) || (s.distA(tx, tz) < 0.4 && r.t > 0.9)) {
       s.p.set(tx, 0, tz); s.v.set(0, 0, 0); s.yaw = s.ataca > 0 ? Math.PI / 2 : -Math.PI / 2;
       b.quieto = false; b.dueno = s; b.ultimo = s; s.conduce = 0;
-      if (r.tipo === 'meta' && s.arquero) s.sostiene = true;
+      if (r.tipo === 'meta' && s.arquero) { s.sostiene = true; s.agarre = { t: 0, y: b.p.y }; }
       s.esperaPase = s.equipo === this.usuario && !this.autopiloto && !s.arquero ? 0 : 0.5;
       this.estado = 'juego';
       if (r.tipo === 'inicio') this.ev.emitir('silbato', {});
@@ -189,9 +192,10 @@ export class Partido {
   // ------------------------------------------------------------ IA
   decidir(j) {
     const b = this.balon;
-    if (this.manejado(j) && this.estado !== 'saque') return;
+    if (this.manejado(j) && this.estado === 'juego') return;
     j.sprint = false; j.mira = b.p;
-    if (['gol', 'final', 'fintiempo'].includes(this.estado)) { j.plan = { tipo: 'quieto' }; return; }
+    if (this.estado === 'gol') { this.planFestejo(j); return; }
+    if (['final', 'fintiempo'].includes(this.estado)) { j.plan = { tipo: 'quieto' }; return; }
     if (this.estado === 'juego' && b.dueno === j) { this.decidirConBalon(j); return; }
     if (j.arquero && !(this.estado === 'saque' && this.reanuda.sacador === j)) { j.plan = { tipo: 'arquero' }; return; }
     if (this.estado === 'saque') {
@@ -214,6 +218,17 @@ export class Partido {
     else j.plan = { tipo: 'formacion' };
   }
 
+  // Festejo: el goleador corre hacia la tribuna con los brazos abiertos y los compañeros van a abrazarlo.
+  planFestejo(j) {
+    const g = this.goleador;
+    if (j.equipo !== this.equipoGol) { j.plan = { tipo: 'quieto' }; j.pose = j.arquero ? 'triste' : null; return; }
+    j.pose = 'festejo';
+    if (j.arquero) { j.plan = { tipo: 'quieto' }; return; }
+    j.sprint = true; j.mira = { x: j.p.x, z: W };          // al frenar, de cara a la tribuna principal
+    if (j === g) j.plan = { tipo: 'ir', x: j.ataca * (L / 2 - 8), z: W / 2 - 3 };
+    else { const a = j.i * 2.1; j.plan = { tipo: 'ir', x: g.p.x + Math.cos(a) * 1.25, z: g.p.z + Math.sin(a) * 1.25 }; }
+  }
+
   decidirConBalon(j) {
     if (j.sostiene) { j.plan = { tipo: 'quieto' }; if (j.conduce > 1.2) this.saqueArquero(j); return; }
     if (j.esperaPase > 0) { j.plan = { tipo: 'quieto' }; return; }
@@ -228,7 +243,7 @@ export class Partido {
   }
 
   seguirPlan(j, dt) {
-    if (this.manejado(j) && this.estado !== 'saque') return;
+    if (this.manejado(j) && this.estado === 'juego') return;
     const b = this.balon, plan = j.plan || { tipo: 'quieto' };
     const vel = j.sprint ? JUGADOR.sprint : JUGADOR.velocidad;
     let tx = j.p.x, tz = j.p.z, rapidez = vel;
@@ -325,8 +340,7 @@ export class Partido {
   controlUsuario(dt) {
     const j = this.activo, m = this.mando, b = this.balon;
     if (!j || !this.manejado(j)) return;
-    if (['gol', 'final', 'fintiempo'].includes(this.estado)) { j.quiere.set(0, 0, 0); return; }
-    if (this.estado === 'saque') return;
+    if (this.estado !== 'juego') return;                    // en saques, goles y finales los mueve la IA
     j.sprint = m.sprint;
     const vel = m.sprint ? JUGADOR.sprint : JUGADOR.velocidad;
     j.quiere.set(m.dir.x * vel, 0, m.dir.z * vel);
@@ -432,7 +446,7 @@ export class Partido {
         const lado = Math.abs(b.p.z - j.p.z), frente = Math.abs(b.p.x - j.p.x);
         if (frente < 0.8 && lado < 1.8 && b.p.y < 2.5) {
           a.resuelto = true;
-          if (b.rapidez < 18 && b.p.y < 1.7) { b.dueno = j; j.sostiene = true; j.conduce = 0; b.ultimo = j; }
+          if (b.rapidez < 18 && b.p.y < 1.7) { b.dueno = j; j.sostiene = true; j.agarre = { t: 0, y: b.p.y, vuelo: true }; j.conduce = 0; b.ultimo = j; }
           else { b.v.set(-b.v.x * 0.28, azar(1.5, 3.5), Math.sign(b.p.z - j.p.z || 1) * azar(3, 6)); b.ultimo = j; j.enfriar = 0.8; }
           this.ev.emitir('atajada', { j, atrapada: j.sostiene });
         }
@@ -513,7 +527,17 @@ export class Partido {
       const d = Math.hypot(b.p.x - px, b.p.z - pz);
       const alcance = enArea ? 0.95 : JUGADOR.alcance, alto = enArea ? 2.3 : 0.62;
       if (d < alcance && b.p.y < alto) {
-        if (!enArea && Math.hypot(b.v.x - j.v.x, b.v.z - j.v.z) > 17) { this.desviar(j); continue; }
+        const vr = Math.hypot(b.v.x - j.v.x, b.v.z - j.v.z);
+        if (!enArea && vr > 17) { this.desviar(j); continue; }
+        // El arquero no atrapa todo: un tiro fuerte y rasante lo saca con el pie, y uno muy fuerte al cuerpo rebota
+        if (enArea && ((b.p.y < 0.4 && vr > 15) || vr > 24)) {
+          const era = b.ultimo && b.ultimo.equipo !== j.equipo;
+          j.control = { t: 0, tipo: b.p.y < 0.4 ? 'pie' : 'pecho', lado: Math.sign((b.p.x - j.p.x) * f.z - (b.p.z - j.p.z) * f.x) || 1 };
+          this.desviar(j); if (b.p.y < 0.4) b.v.y = azar(1, 2.6);
+          j.enfriar = 0.55;
+          if (era) this.ev.emitir('atajada', { j, atrapada: false });
+          continue;
+        }
         if (d < md) { md = d; mejor = j; }
       } else if (d < 0.32 && b.p.y >= alto && b.p.y < 1.85) this.desviar(j);
     }
@@ -521,8 +545,8 @@ export class Partido {
     const enArea = mejor.arquero && Math.abs(mejor.p.x) > L / 2 - AREA.largo;
     const eraTiro = b.ultimo && b.ultimo.equipo !== mejor.equipo && b.rapidez > 12;
     b.dueno = mejor; mejor.conduce = 0;
-    if (enArea) { mejor.sostiene = true; if (eraTiro) this.ev.emitir('atajada', { j: mejor, atrapada: true }); }
-    else { b.v.x = mejor.v.x; b.v.z = mejor.v.z; if (b.p.y > R + 0.05) b.v.y = Math.min(b.v.y, 0); }
+    if (enArea) { mejor.sostiene = true; mejor.agarre = { t: 0, y: b.p.y }; if (eraTiro) this.ev.emitir('atajada', { j: mejor, atrapada: true }); }
+    else { if (Math.hypot(b.v.x - mejor.v.x, b.v.z - mejor.v.z) > 6) mejor.control = { t: 0, tipo: b.p.y > 0.3 ? 'muslo' : 'toque', lado: -1 }; b.v.x = mejor.v.x; b.v.z = mejor.v.z; if (b.p.y > R + 0.05) b.v.y = Math.min(b.v.y, 0); }
     b.ultimo = mejor;
     if (this.receptor === mejor || (this.receptor && this.receptor.equipo !== mejor.equipo)) this.receptor = null;
   }
@@ -541,8 +565,8 @@ export class Partido {
       this.marcador[equipo]++;
       this.estado = 'gol'; this.tGol = this.t; this.equipoGol = equipo;
       b.dueno = null; this.receptor = null;
-      for (const j of this.todos) { j.sostiene = false; j.pose = j.equipo === equipo && !j.arquero ? 'festejo' : null; }
-      setTimeout(() => { for (const j of this.todos) j.pose = null; }, 3400);
+      this.goleador = b.ultimo && b.ultimo.equipo === equipo && !b.ultimo.arquero ? b.ultimo : this.equipos[equipo][4];
+      for (const j of this.todos) { j.sostiene = false; j.piensa = 0; }
       this.ev.emitir('gol', { equipo, autor: b.ultimo, marcador: [...this.marcador], minuto: Math.floor(this.minuto) + 1 });
       return;
     }
@@ -584,20 +608,52 @@ export class Partido {
   }
 
   // ------------------------------------------------------------ dibujo
+  // Sin mapa de sombras, cada jugador lleva una sombra redonda: casi gratis y evita que «floten».
+  sombrasSimples(si) { this.sombras.visible = si; }
+
   actualizarVisual(dt) {
+
     for (const j of this.todos) {
       const c = j.cuerpo;
       c.raiz.position.set(j.p.x, 0, j.p.z); c.raiz.rotation.y = j.yaw;
-      animarJugador(c, { dt, vel: Math.hypot(j.v.x, j.v.z), accion: j.accion, arquero: j.arquero, sostiene: j.sostiene, pose: j.pose });
+      if (j.agarre) { if (j.sostiene) j.agarre.t += dt; else j.agarre = null; }
+      if (j.control && (j.control.t += dt) > 0.36) j.control = null;
+      animarJugador(c, { dt, agarre: j.agarre, control: j.control, vel: Math.hypot(j.v.x, j.v.z), accion: j.accion, arquero: j.arquero && (!this.tanda || this.tanda.arquero === j), sostiene: j.sostiene, pose: j.pose });   // en la tanda, solo el arquero de turno está en guardia
     }
     const b = this.balon, m = this.balon3d;
+    const ag = b.dueno?.sostiene ? b.dueno.agarre : null;
+    if (ag && !ag.desde) ag.desde = m.position.clone();   // dónde estaba el balón al atraparlo: de ahí viaja a los guantes, sin saltos
     m.position.copy(b.p);
+    const q = b.dueno;
+    if (q && q.sostiene) {                            // atrapado: el balón va entre los guantes, no pegado al pecho
+      const c = q.cuerpo; c.raiz.updateMatrixWorld(true);
+      const mi = c.brazos[1].codo.localToWorld(MANO.set(0, -0.27, 0.05)), md = c.brazos[-1].codo.localToWorld(MANO2.set(0, -0.27, 0.05));
+      m.position.addVectors(mi, md).multiplyScalar(0.5);
+      if (ag) { const k = Math.min(1, ag.t / (ag.vuelo ? 0.12 : 0.2)); m.position.lerpVectors(ag.desde, m.position, k * k * (3 - 2 * k)); }
+      if (m.position.y < 0.12) m.position.y = 0.12;
+    }
     const w = b.w.length();
     if (w > 0.01) m.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(b.w.clone().divideScalar(w), w * dt));
+    if (this.sombras.visible) {                       // sombras redondas (modo ligero)
+      const s = this.sombras.children;
+      this.todos.forEach((j, i) => s[i].position.set(j.p.x, 0.025, j.p.z));
+      const sb = s[s.length - 1], k = Math.max(0.25, 1 - b.p.y * 0.12);
+      sb.position.set(b.p.x, 0.026, b.p.z); sb.scale.setScalar(0.38 * k);
+    }
     const a = this.activo;
     this.marca.visible = !!a && !this.autopiloto && !['final', 'gol'].includes(this.estado) && !this.tanda;
     if (a) { this.marca.position.set(a.p.x, 0.03, a.p.z); this.marca.rotation.y = a.yaw; }
   }
+}
+
+function crearSombras(escena, n) {
+  const g = new THREE.Group(), geo = new THREE.CircleGeometry(0.5, 20);
+  geo.rotateX(-Math.PI / 2);
+  const m = new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.3, depthWrite: false });
+  for (let i = 0; i < n; i++) { const s = new THREE.Mesh(geo, m); s.scale.set(0.95, 1, 0.95); s.renderOrder = 1; g.add(s); }
+  g.visible = false;
+  escena.add(g);
+  return g;
 }
 
 function crearMarca(escena) {
@@ -607,6 +663,9 @@ function crearMarca(escena) {
   const anillo = new THREE.RingGeometry(0.42, 0.52, 32); anillo.rotateX(-Math.PI / 2);
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#f2c14e', transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
   m.add(new THREE.Mesh(anillo, m.material));
+  // Flecha sobre la cabeza del jugador que controlas
+  const flecha = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.3, 4), new THREE.MeshBasicMaterial({ color: '#f2c14e' }));
+  flecha.rotation.x = Math.PI; flecha.position.y = 2.25; m.add(flecha);
   m.renderOrder = 2;
   escena.add(m);
   return m;
