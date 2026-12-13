@@ -61,5 +61,14 @@ export const TIFO = { texto: 'ANTHONY', lema: 'EL JURADO DE LA ARENA', imagen: n
 // Narrador con tu voz clonada: pon tus audios en audio/ y nómbralos aquí.
 // Si una lista está vacía, narra la voz del navegador con el texto de respaldo.
 export const NARRADOR = {
-  inicio: [], gol: [], tiro: [], atajada: [], poste: [], final: [], penal: [], lluvia: [], baggio: [], campeon: [],
+  inicio: ['audio/inicio.mp3'],
+  gol: ['audio/gol-1.mp3', 'audio/gol-2.mp3'],
+  tiro: ['audio/tiro.mp3'],
+  atajada: ['audio/atajada.mp3'],
+  poste: ['audio/poste.mp3'],
+  final: ['audio/final.mp3'],
+  penal: ['audio/penal.mp3'],
+  lluvia: ['audio/lluvia.mp3'],
+  baggio: ['audio/baggio.mp3'],
+  campeon: ['audio/campeon.mp3'],
 };

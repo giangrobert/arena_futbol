@@ -16,7 +16,11 @@ export function crearNarrador(sonido) {
       if (lista && lista.length) {
         if (!sonido.activo) return;
         if (audio) audio.pause();
-        audio = new Audio(elegir(lista)); audio.play().catch(() => {});
+        audio = new Audio(elegir(lista));
+        // Si el archivo todavía no existe, narra la voz de respaldo
+        const respaldo = () => texto && sonido.decir(Array.isArray(texto) ? elegir(texto) : texto, urgente);
+        audio.onerror = respaldo;
+        audio.play().catch((e) => { if (e.name !== 'NotAllowedError') respaldo(); });
         return;
       }
       if (texto) sonido.decir(Array.isArray(texto) ? elegir(texto) : texto, urgente);
