@@ -31,10 +31,10 @@ class Jugador {
   distA(x, z) { return Math.hypot(this.p.x - x, this.p.z - z); }
 }
 
-function crearBalon3d() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+// Pinta la pelota: color de base y dos colores de paneles (cada estadio tiene la suya)
+function pintarBalon(c, base = '#f7f7f2', c1 = '#c8262c', c2 = '#1b1f2a') {
   const x = c.getContext('2d');
-  x.fillStyle = '#f7f7f2'; x.fillRect(0, 0, 512, 256);
+  x.fillStyle = base; x.fillRect(0, 0, 512, 256);
   // Paneles: 12 manchas en las posiciones de un icosaedro, en proyección equirectangular
   const ico = new THREE.IcosahedronGeometry(1, 0).attributes.position, vistos = [];
   for (let i = 0; i < ico.count; i++) {
@@ -43,15 +43,21 @@ function crearBalon3d() {
     const lon = Math.atan2(v.z, v.x), lat = Math.asin(v.y);
     const px = ((lon / (2 * Math.PI)) + 0.5) * 512, py = (0.5 - lat / Math.PI) * 256;
     const ancho = 26 / Math.max(0.35, Math.cos(lat));
-    x.fillStyle = i % 2 ? '#1b1f2a' : '#c8262c';
+    x.fillStyle = i % 2 ? c2 : c1;
     for (const dx of [-512, 0, 512]) { x.beginPath(); x.ellipse(px + dx, py, ancho, 24, 0, 0, Math.PI * 2); x.fill(); }
   }
+}
+function crearBalon3d() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  pintarBalon(c);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.Mesh(new THREE.SphereGeometry(R, 24, 16), new THREE.MeshStandardMaterial({ map: t, roughness: 0.4 }));
   m.castShadow = true;
   return m;
 }
 
+export const FESTEJOS = ['giro', 'rodillas', 'cruzado', 'baile', 'cielo', 'mortal', 'avion'];
+const MAT = new THREE.Matrix4();
 const MANO = new THREE.Vector3(), MANO2 = new THREE.Vector3();
 
 export class Partido {
@@ -59,6 +65,9 @@ export class Partido {
     this.escena = escena; this.ev = eventos;
     this.balon = new Balon();
     this.balon3d = crearBalon3d(); escena.add(this.balon3d);
+    // Estela del balón en los remates fuertes
+    this.estela = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffe7a0', transparent: true, opacity: 0.4, depthWrite: false }), 18);
+    this.estela.frustumCulled = false; this.estela.name = 'estela'; this.rastro = []; this.fuego = 0; escena.add(this.estela);
     this.equipos = [0, 1].map((e) => FORMACION.map((_, i) => new Jugador(e, i)));
     this.todos = this.equipos.flat();
     this.datos = [EQUIPOS[0], EQUIPOS[1]];
@@ -67,7 +76,7 @@ export class Partido {
     this.marcador = [0, 0]; this.reloj = 0; this.t = 0; this.estado = 'saque';
     this.tanda = null; this.penales = null;
     this.carga = null; this.receptor = null;
-    this.mando = { dir: V(), sprint: false, pase: false, tiroMantiene: false, tiroSuelta: false, cambiar: false };
+    this.mando = { dir: V(), sprint: false, pase: false, tiroMantiene: false, tiroSuelta: false, cambiar: false, finta: false };
     this.marca = crearMarca(escena);
     this.sombras = crearSombras(escena, this.todos.length + 1);
     this.vestir();
@@ -80,9 +89,13 @@ export class Partido {
   configurar({ local, visita, duracion = this.duracion, eliminatoria = false, dificultad = this.dificultad, usuario = 0 }) {
     this.datos = [local, visita];
     this.duracion = duracion; this.eliminatoria = eliminatoria; this.dificultad = dificultad; this.usuario = usuario;
+    for (const j of this.todos) j.amarilla = false;
     this.vestir();
     this.reiniciar();
   }
+
+  // Cambia la pelota del partido (colores de la sede)
+  pelota(colores) { const t = this.balon3d.material.map; pintarBalon(t.image, ...(colores || [])); t.needsUpdate = true; }
 
   vestir() {
     const [a, b] = this.datos;
@@ -135,7 +148,9 @@ export class Partido {
       const lista = this.equipos[equipo].filter((j) => (tipo === 'meta' ? j.arquero : !j.arquero));
       sacador = lista.reduce((m, j) => (j.distA(x, z) < m.distA(x, z) ? j : m));
     }
-    this.reanuda = { tipo, equipo, x, z, t: 0, sacador };
+    this.reanuda = { tipo, equipo, x, z, t: 0, sacador, min: tipo === 'corner' ? 2.4 : 0 };
+    for (const j of this.todos) j.centro = false;
+    if (tipo === 'corner') sacador.centro = true;
     this.estado = 'saque'; this.receptor = null;
     if (equipo === this.usuario && !sacador.arquero) this.activo = sacador;
     if (tipo !== 'inicio') this.ev.emitir('salida', { tipo, equipo });
@@ -153,7 +168,7 @@ export class Partido {
         else { this.estado = 'final'; this.ev.emitir('final', { marcador: [...this.marcador] }); }
       }
     }
-    if (this.estado === 'gol' && this.t - this.tGol > 3.6) this.saqueInicial(1 - this.equipoGol);
+    if (this.estado === 'gol' && this.t - this.tGol > 5.2) this.saqueInicial(1 - this.equipoGol);
     if (this.estado === 'saque') this.pasoSaque(dt);
 
     for (const j of this.todos) {
@@ -173,13 +188,13 @@ export class Partido {
     this.cambioAutomatico();
     this.limpiarMando();
   }
-  limpiarMando() { this.mando.pase = this.mando.tiroSuelta = this.mando.cambiar = false; }
+  limpiarMando() { this.mando.pase = this.mando.tiroSuelta = this.mando.cambiar = this.mando.finta = false; }
 
   pasoSaque(dt) {
     const r = this.reanuda, s = r.sacador, b = this.balon;
     r.t += dt;
     const tx = r.x - s.ataca * 0.4, tz = r.z;
-    if (r.t > (r.tipo === 'inicio' ? 1.3 : 3.5) || (s.distA(tx, tz) < 0.4 && r.t > 0.9)) {
+    if (r.t > (r.tipo === 'inicio' ? 1.3 : 3.5) || (s.distA(tx, tz) < 0.4 && r.t > (r.min || 0.9))) {
       s.p.set(tx, 0, tz); s.v.set(0, 0, 0); s.yaw = s.ataca > 0 ? Math.PI / 2 : -Math.PI / 2;
       b.quieto = false; b.dueno = s; b.ultimo = s; s.conduce = 0;
       if (r.tipo === 'meta' && s.arquero) { s.sostiene = true; s.agarre = { t: 0, y: b.p.y }; }
@@ -197,10 +212,17 @@ export class Partido {
     if (this.estado === 'gol') { this.planFestejo(j); return; }
     if (['final', 'fintiempo'].includes(this.estado)) { j.plan = { tipo: 'quieto' }; return; }
     if (this.estado === 'juego' && b.dueno === j) { this.decidirConBalon(j); return; }
+    // Balón dividido en el aire: remata de primera si está cerca del arco; si no, la baja de cabeza para un compañero
+    if (this.estado === 'juego' && !b.dueno && !j.arquero && !j.accion && j.enfriar <= 0 && b.p.y > 0.7 && b.p.y < 2.2 && j.distA(b.p.x, b.p.z) < 1.3) {
+      if (j.distA(j.ataca * L / 2, 0) < 17) this.tirar(j, azar(-0.9, 0.9), azar(0.5, 0.85));
+      else { const m = this.mejorCompanero(j, null); if (m) this.pasar(j, m); }
+      return;
+    }
     if (j.arquero && !(this.estado === 'saque' && this.reanuda.sacador === j)) { j.plan = { tipo: 'arquero' }; return; }
     if (this.estado === 'saque') {
       const r = this.reanuda;
       j.plan = j === r.sacador ? { tipo: 'ir', x: r.x - j.ataca * 0.4, z: r.z } : { tipo: 'formacion' };
+      if (r.tipo === 'corner' && j !== r.sacador && j.equipo === r.equipo && j.i >= 3) { j.plan = { tipo: 'ir', x: j.ataca * (L / 2 - 5.5), z: (j.i === 3 ? -2.2 : 2.2) }; j.sprint = true; return; }   // dos suben al área a buscar el centro
       j.sprint = j === r.sacador; return;
     }
     const nuestro = b.dueno ? b.dueno.equipo === j.equipo : false;
@@ -225,17 +247,23 @@ export class Partido {
     j.pose = 'festejo';
     if (j.arquero) { j.plan = { tipo: 'quieto' }; return; }
     j.sprint = true; j.mira = { x: j.p.x, z: W };          // al frenar, de cara a la tribuna principal
-    if (j === g) j.plan = { tipo: 'ir', x: j.ataca * (L / 2 - 8), z: W / 2 - 3 };
-    else { const a = j.i * 2.1; j.plan = { tipo: 'ir', x: g.p.x + Math.cos(a) * 1.25, z: g.p.z + Math.sin(a) * 1.25 }; }
+    const tg = this.t - this.tGol;
+    if (j === g) {
+      if (this.festejo === 'avion') { const a = tg * 1.5; j.plan = { tipo: 'ir', x: lim(g.p.x + Math.cos(a) * 4, -L / 2 + 3, L / 2 - 3), z: lim(g.p.z + 3 + Math.sin(a) * 4, -W / 2 + 3, W / 2 - 2) }; }
+      else if (tg < 1.25) j.plan = { tipo: 'ir', x: j.ataca * (L / 2 - 8), z: W / 2 - 3 };
+      else { j.plan = { tipo: 'quieto' }; j.sprint = false; }   // se planta (o se desliza frenando) y hace su festejo
+    } else { const a = j.i * 2.1; j.plan = { tipo: 'ir', x: g.p.x + Math.cos(a) * 2.3, z: g.p.z + Math.sin(a) * 1.5 - 1.9 }; }
   }
 
   decidirConBalon(j) {
     if (j.sostiene) { j.plan = { tipo: 'quieto' }; if (j.conduce > 1.2) this.saqueArquero(j); return; }
     if (j.esperaPase > 0) { j.plan = { tipo: 'quieto' }; return; }
+    if (j.centro) { this.centrar(j); return; }
     const gx = j.ataca * L / 2, dArco = j.distA(gx, 0), presion = this.rivalMasCerca(j);
     const d = this.datos[j.equipo];
     if (dArco < 17 && Math.abs(j.p.z) < 11 && Math.random() < 0.35 + (d.ata - 70) / 100) {
       this.tirar(j, azar(-0.9, 0.9), azar(0.45, 0.9));
+    } else if (presion.d < 2.6 && Math.random() < 0.16 && this.fintar(j)) { j.plan = { tipo: 'conducir' };
     } else if ((presion.d < 2.4 && Math.random() < 0.55) || j.conduce > azar(1.6, 3.6)) {
       const m = this.mejorCompanero(j, null);
       if (m) this.pasar(j, m); else j.plan = { tipo: 'conducir' };
@@ -345,9 +373,10 @@ export class Partido {
     const vel = m.sprint ? JUGADOR.sprint : JUGADOR.velocidad;
     j.quiere.set(m.dir.x * vel, 0, m.dir.z * vel);
     j.mira = m.dir.lengthSq() < 0.01 ? b.p : null;
-    const cerca = j.distA(b.p.x, b.p.z) < 1.5 && b.p.y < 0.9;
+    const cerca = j.distA(b.p.x, b.p.z) < 1.5 && b.p.y < 2.3;
     if (m.pase) {
-      if (b.dueno === j || (!b.dueno && cerca)) {
+      if (b.dueno === j && j.centro) this.centrar(j);
+      else if (b.dueno === j || (!b.dueno && cerca)) {
         const dir = m.dir.lengthSq() > 0.01 ? m.dir : new THREE.Vector3(Math.sin(j.yaw), 0, Math.cos(j.yaw));
         const c = this.mejorCompanero(j, dir);
         if (c) this.pasar(j, c);
@@ -359,6 +388,7 @@ export class Partido {
       if (b.dueno === j || cerca) this.tirar(j, 0, this.carga, m.dir.z);
       this.carga = null;
     }
+    if (m.finta && b.dueno === j) this.fintar(j, m.dir);
     if (m.cambiar) {
       const otros = this.equipos[this.usuario].filter((o) => o !== j && !o.arquero);
       this.activo = otros.reduce((a, o) => (o.distA(b.p.x, b.p.z) < a.distA(b.p.x, b.p.z) ? o : a));
@@ -407,12 +437,56 @@ export class Partido {
     this.patear(j, vel, 'tiro', fuerza, new THREE.Vector3(0, lateral * 6 * j.ataca, 0));
   }
 
+  // Centro al área (córner): balón bombeado al punto penal para el cabezazo o la volea
+  centrar(j) {
+    j.centro = false;
+    const b = this.balon, tx = j.ataca * (L / 2 - 5.5), tz = azar(-2.4, 2.4), dx = tx - b.p.x, dz = tz - b.p.z, d = Math.hypot(dx, dz) || 1;
+    const ang = 0.62, v0 = Math.sqrt((G * d * 0.9) / Math.sin(2 * ang));
+    this.patear(j, new THREE.Vector3((dx / d) * v0 * Math.cos(ang), v0 * Math.sin(ang), (dz / d) * v0 * Math.cos(ang)), 'pase');
+    this.ev.emitir('centro', { j });
+  }
+
   // La patada arranca ya; el balón sale cuando el pie llega (contacto).
   patear(j, vel, clase, fuerza = 0.4, giro = new THREE.Vector3()) {
     if (j.accion) return false;
-    j.accion = { tipo: 'patada', t: 0, contacto: clase === 'tiro' ? 0.16 : 0.11, fuerza: clase === 'tiro' ? 0.55 + 0.45 * fuerza : 0.35, vel, giro, clase, aplicado: false };
+    // Balón en el aire: de cabeza si viene alto; a media altura, volea o chilena
+    const y = this.balon.p.y, estilo = this.balon.dueno === j ? null : y > 1.35 ? 'cabeza' : y > 0.6 ? (clase === 'tiro' && Math.random() < 0.45 ? 'chilena' : 'volea') : null;
+    j.accion = { tipo: 'patada', t: 0, estilo, contacto: estilo === 'chilena' ? 0.2 : estilo ? 0.12 : clase === 'tiro' ? 0.16 : 0.11, fuerza: clase === 'tiro' ? 0.55 + 0.45 * fuerza : 0.35, vel, giro, clase, aplicado: false };
     j.yawPatada = Math.atan2(vel.x, vel.z);
     return true;
+  }
+
+  // Finta: bicicleta, recorte o ruleta según la situación. El rival que está encima «se la come»:
+  // queda frenado un instante y no puede quitar el balón mientras dura.
+  fintar(j, dir = null) {
+    if (j.finta || j.accion || j.arquero || (j.fintaLista || 0) > this.t) return false;
+    const r = this.rivalMasCerca(j), f = j.adelante;
+    // lado: hacia donde apunta el mando si va de costado; si no, al lado contrario del rival
+    let lado = dir && dir.lengthSq() > 0.01 ? Math.sign(dir.x * f.z - dir.z * f.x) * (Math.abs(dir.x * f.z - dir.z * f.x) > 0.35 ? 1 : 0) : 0;
+    if (!lado) lado = r.j ? -Math.sign((r.j.p.x - j.p.x) * f.z - (r.j.p.z - j.p.z) * f.x) || 1 : (Math.random() < 0.5 ? 1 : -1);
+    const tipo = r.d < 1.7 && Math.random() < 0.65 ? 'ruleta' : (j.sprint || Math.random() < 0.45) ? 'recorte' : 'bicicleta';
+    j.finta = { tipo, t: 0, lado, dur: tipo === 'ruleta' ? 0.6 : tipo === 'recorte' ? 0.42 : 0.55 };
+    j.fintaLista = this.t + 1.3;
+    if (tipo !== 'bicicleta') { const k = tipo === 'recorte' ? 5.2 : 3.2; j.v.x += f.z * lado * k; j.v.z += -f.x * lado * k; }
+    for (const o of this.equipos[1 - j.equipo]) {
+      if (o.arquero || o.distA(j.p.x, j.p.z) > 3.2) continue;
+      o.enfriar = Math.max(o.enfriar, 0.75); o.v.multiplyScalar(0.25); o.control = { t: 0, tipo: 'pie', lado: -lado };   // estira la pierna al lado equivocado
+    }
+    this.ev.emitir('finta', { j, tipo });
+    return true;
+  }
+
+  // Falta: tiro libre para el que la recibió y, a veces, amarilla para el que la hizo.
+  falta(j, rival) {
+    const tarjeta = !j.amarilla && Math.random() < 0.5 ? 'amarilla' : null;
+    if (tarjeta) j.amarilla = true;
+    // El que la recibe sale despedido y cae; el que la hizo se frena y reclama que no fue nada
+    const f = j.adelante, lado = Math.sign((rival.p.x - j.p.x) * f.z - (rival.p.z - j.p.z) * f.x) || 1;
+    rival.accion = { tipo: 'caida', t: 0, lado }; rival.v.set(f.x * 3.2, 0, f.z * 3.2); rival.finta = null;
+    j.accion = null; j.v.set(0, 0, 0); j.gesto = { tipo: 'inocente', t: 0, dur: 1.9 };
+    this.reanudar('falta', rival.equipo, lim(rival.p.x, -L / 2 + 2, L / 2 - 2), lim(rival.p.z, -W / 2 + 2, W / 2 - 2), rival);
+    this.reanuda.min = tarjeta ? 4.2 : 2.5; this.reanuda.t = -1.2;   // hay que dejarlo levantarse (y al árbitro, sacar la tarjeta)
+    this.ev.emitir('falta', { j, rival, tarjeta });
   }
 
   quitar(j) {
@@ -426,11 +500,13 @@ export class Partido {
     const a = j.accion, b = this.balon;
     if (!a) return;
     a.t += dt;
+    if (a.tipo === 'caida') { j.v.multiplyScalar(Math.max(0, 1 - 5 * dt)); if (a.t > 2.1) j.accion = null; return; }
     if (a.tipo === 'patada') {
       if (!a.aplicado && a.t >= a.contacto) {
         a.aplicado = true;
         const f = j.adelante, px = j.p.x + f.x * 0.45, pz = j.p.z + f.z * 0.45;
-        if (Math.hypot(b.p.x - px, b.p.z - pz) < 1.0 && b.p.y < 0.9 && !b.quieto) {
+        if (Math.hypot(b.p.x - px, b.p.z - pz) < (a.estilo ? 1.5 : 1.0) && b.p.y < (a.estilo ? 2.6 : 0.9) && !b.quieto) {
+          if (a.estilo) this.ev.emitir('acrobacia', { j, tipo: a.estilo, clase: a.clase });
           b.dueno = null; b.p.y = Math.max(b.p.y, R + 0.01);
           b.v.copy(a.vel); b.w.copy(a.giro); b.ultimo = j; b.gol = 0; b.cruce = null;
           j.enfriar = 0.35; j.conduce = 0;
@@ -461,11 +537,11 @@ export class Partido {
           const rival = b.dueno && b.dueno.equipo !== j.equipo ? b.dueno : null;
           const cpu = j.equipo !== this.usuario || this.autopiloto;
           const exito = (cpu ? 0.5 : [0.8, 0.7, 0.6][this.dificultad]) + (this.datos[j.equipo].def - 80) / 200;
-          if (Math.random() < exito) {
+          if (Math.random() < exito && !(rival && rival.finta)) {
             if (rival) rival.enfriar = 0.8;
             b.dueno = null; b.v.set(f.x * azar(3, 6) + azar(-1.5, 1.5), 0, f.z * azar(3, 6) + azar(-1.5, 1.5)); b.ultimo = j;
             this.ev.emitir('quite', { j });
-          }
+          } else if (rival && this.estado === 'juego' && Math.random() < 0.5) this.falta(j, rival);   // no llegó al balón: fue al cuerpo
         }
       }
       if (a.t > 0.8) { j.accion = null; j.enfriar = 0.25; }
@@ -475,7 +551,7 @@ export class Partido {
   // ------------------------------------------------------------ movimiento
   mover(j, dt) {
     const a = j.accion;
-    if (a && (a.tipo === 'estirada' || a.tipo === 'barrida')) { j.p.addScaledVector(j.v, dt); this.limitar(j); return; }
+    if (a && (a.tipo === 'estirada' || a.tipo === 'barrida' || a.tipo === 'caida')) { j.p.addScaledVector(j.v, dt); this.limitar(j); return; }
     const max = (j.sprint ? JUGADOR.sprint : JUGADOR.velocidad) * j.vm;
     const q = j.quiere.clone().multiplyScalar(j.vm);
     if (q.length() > max) q.setLength(max);
@@ -564,6 +640,7 @@ export class Partido {
       const equipo = b.gol > 0 ? 0 : 1;
       this.marcador[equipo]++;
       this.estado = 'gol'; this.tGol = this.t; this.equipoGol = equipo;
+      const otros = FESTEJOS.filter((f) => f !== this.festejo); this.festejo = otros[Math.floor(Math.random() * otros.length)];   // nunca el mismo dos veces seguidas
       b.dueno = null; this.receptor = null;
       this.goleador = b.ultimo && b.ultimo.equipo === equipo && !b.ultimo.arquero ? b.ultimo : this.equipos[equipo][4];
       for (const j of this.todos) { j.sostiene = false; j.piensa = 0; }
@@ -618,7 +695,9 @@ export class Partido {
       c.raiz.position.set(j.p.x, 0, j.p.z); c.raiz.rotation.y = j.yaw;
       if (j.agarre) { if (j.sostiene) j.agarre.t += dt; else j.agarre = null; }
       if (j.control && (j.control.t += dt) > 0.36) j.control = null;
-      animarJugador(c, { dt, agarre: j.agarre, control: j.control, vel: Math.hypot(j.v.x, j.v.z), accion: j.accion, arquero: j.arquero && (!this.tanda || this.tanda.arquero === j), sostiene: j.sostiene, pose: j.pose });   // en la tanda, solo el arquero de turno está en guardia
+      if (j.gesto && (j.gesto.t += dt) > j.gesto.dur) j.gesto = null;
+      if (j.finta && ((j.finta.t += dt) > j.finta.dur || this.balon.dueno !== j)) j.finta = null;
+      animarJugador(c, { dt, gesto: j.gesto, finta: j.finta, agita: !!this.tanda && this.tanda.arquero === j && ['apuntar', 'carrera'].includes(this.tanda.fase), festejo: this.estado === 'gol' && j === this.goleador ? { tipo: this.festejo, t: this.t - this.tGol } : null, agarre: j.agarre, control: j.control, vel: Math.hypot(j.v.x, j.v.z), accion: j.accion, arquero: j.arquero && (!this.tanda || this.tanda.arquero === j), sostiene: j.sostiene, pose: j.pose });   // en la tanda, solo el arquero de turno está en guardia
     }
     const b = this.balon, m = this.balon3d;
     const ag = b.dueno?.sostiene ? b.dueno.agarre : null;
@@ -634,6 +713,16 @@ export class Partido {
     }
     const w = b.w.length();
     if (w > 0.01) m.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(b.w.clone().divideScalar(w), w * dt));
+    if (dt > 0) {                                     // la estela aparece arriba de ~65 km/h y se afina hacia atrás
+      const libre = !b.dueno && !b.quieto;
+      this.fuego += ((libre ? lim((b.rapidez - 17) / 9, 0, 1) : 0) - this.fuego) * Math.min(1, dt * 10);
+      this.rastro.unshift(m.position.clone()); if (this.rastro.length > 18) this.rastro.pop();
+      for (let i = 0; i < 18; i++) {
+        const q = this.rastro[i] || m.position, e = this.fuego * 0.115 * (1 - i / 18);
+        MAT.makeScale(e, e, e).setPosition(q.x, q.y, q.z); this.estela.setMatrixAt(i, MAT);
+      }
+      this.estela.instanceMatrix.needsUpdate = true; this.estela.visible = this.fuego > 0.02;
+    }
     if (this.sombras.visible) {                       // sombras redondas (modo ligero)
       const s = this.sombras.children;
       this.todos.forEach((j, i) => s[i].position.set(j.p.x, 0.025, j.p.z));

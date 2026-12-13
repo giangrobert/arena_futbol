@@ -5,7 +5,7 @@
 // esos cuadros se vuelven a poner en escena más despacio y desde otra cámara. No se vuelve a
 // simular nada: es exactamente lo que pasó. Al terminar, el partido sigue donde estaba.
 
-const CUADROS = 420, POR_JUGADOR = 7 + 14 * 4;
+const CUADROS = 660, POR_JUGADOR = 7 + 14 * 4;
 
 const huesos = (c) => [c.cadera, c.torso, c.cuello, c.cabeza,
   c.brazos[1].hombro, c.brazos[1].codo, c.brazos[-1].hombro, c.brazos[-1].codo,

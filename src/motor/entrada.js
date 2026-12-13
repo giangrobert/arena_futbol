@@ -7,6 +7,7 @@ export const TECLAS = {
   tiro: ['KeyK', 'Boton2', 'Boton1'],
   sprint: ['ShiftLeft', 'ShiftRight', 'Boton5', 'Boton7'],
   cambiar: ['KeyQ', 'Boton4'],
+  finta: ['KeyE', 'KeyF', 'Boton6'],
   camara: ['KeyC', 'Boton3'],
   clima: ['KeyL'],
   calidad: ['KeyG'],

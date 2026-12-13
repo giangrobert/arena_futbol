@@ -197,7 +197,7 @@ export function animarJugador(c, e) {
   const I = c.piernas[1], D = c.piernas[-1], bI = c.brazos[1], bD = c.brazos[-1];
 
   // Base: carrera
-  let cy = 0.95 + Math.abs(Math.cos(f)) * 0.05 * amp, lean = 0.14 * amp, rotZ = 0, elev = 0;
+  let cy = 0.95 + Math.abs(Math.cos(f)) * 0.05 * amp, lean = 0.14 * amp, rotZ = 0, elev = 0, vuelta = 0, giroY = 0;
   I.cad.rotation.set(-sw * 0.85, 0, 0); D.cad.rotation.set(sw * 0.85, 0, 0);
   I.rodilla.rotation.x = Math.max(0, Math.sin(f + 1.6)) * 1.3 * amp + 0.05;
   D.rodilla.rotation.x = Math.max(0, Math.sin(f + 1.6 + Math.PI)) * 1.3 * amp + 0.05;
@@ -253,6 +253,38 @@ export function animarJugador(c, e) {
       c.cabeza.rotation.x = 0.3 * bajo - 0.3 * alto;
     }
   }
+  if (e.agita) {                                          // el arquero agita los brazos para distraer al pateador
+    const w = Math.sin(c.t * 9);
+    bI.hombro.rotation.set(-0.3, 0, 1.5 + w * 0.5); bD.hombro.rotation.set(-0.3, 0, -1.5 + w * 0.5);
+    bI.codo.rotation.x = bD.codo.rotation.x = -0.25; elev = Math.abs(Math.sin(c.t * 9)) * 0.06;
+  }
+  if (e.gesto?.tipo === 'inocente') {                     // «¡no fue nada!»: brazos abiertos con las palmas arriba
+    const k = Math.sin(Math.min(1, e.gesto.t / e.gesto.dur) * Math.PI), w = Math.sin(e.gesto.t * 6) * 0.08;
+    bI.hombro.rotation.set(-0.55 * k, 0, 0.15 + 0.95 * k + w); bD.hombro.rotation.set(-0.55 * k, 0, -0.15 - 0.95 * k - w);
+    bI.codo.rotation.x = bD.codo.rotation.x = -0.2 - 0.75 * k;
+    c.torso.rotation.x = -0.08 * k; c.cabeza.rotation.set(-0.12 * k, Math.sin(e.gesto.t * 5) * 0.25 * k, 0);
+  }
+  const fi = e.finta;
+  if (fi) {
+    const k = Math.min(1, fi.t / fi.dur), s = Math.sin(k * Math.PI), P = fi.lado > 0 ? I : D, O = fi.lado > 0 ? D : I;
+    if (fi.tipo === 'bicicleta') {                        // dos pasadas de pierna por encima del balón, una con cada una
+      const fase = k * Math.PI * 2, a1 = Math.max(0, Math.sin(fase)), a2 = Math.max(0, -Math.sin(fase));
+      P.cad.rotation.set(-0.75 * a1, 0, fi.lado * 0.55 * Math.sin(Math.min(fase, Math.PI) * 2) * (k < 0.5 ? 1 : 0)); P.rodilla.rotation.x = 0.5 * a1;
+      O.cad.rotation.set(-0.75 * a2, 0, -fi.lado * 0.55 * Math.sin(Math.max(0, fase - Math.PI) * 2)); O.rodilla.rotation.x = 0.5 * a2;
+      cy -= 0.06 * s; c.torso.rotation.set(0.22, 0, Math.sin(fase) * 0.2 * fi.lado);
+      bI.hombro.rotation.set(0, 0, 0.75); bD.hombro.rotation.set(0, 0, -0.75); bI.codo.rotation.x = bD.codo.rotation.x = -0.5;
+    } else if (fi.tipo === 'recorte') {                   // frena con la de afuera y sale para el otro lado, bien inclinado
+      c.torso.rotation.set(0.2, 0, -fi.lado * 0.42 * s); cy -= 0.1 * s;
+      O.cad.rotation.set(-0.3 * s, 0, -fi.lado * 0.6 * s); O.rodilla.rotation.x = 0.25 * s;
+      P.cad.rotation.set(-0.7 * s, 0, 0); P.rodilla.rotation.x = 1.0 * s;
+      bI.hombro.rotation.set(0, 0, 0.5 + 0.7 * s); bD.hombro.rotation.set(0, 0, -0.5 - 0.7 * s);
+    } else {                                              // ruleta: pisa el balón y gira sobre sí mismo cubriéndolo
+      giroY = fi.lado * Math.PI * 2 * (k * k * (3 - 2 * k)); cy -= 0.07 * s;
+      c.torso.rotation.set(0.25 * s, 0, 0);
+      P.cad.rotation.set(-0.5 * s, 0, fi.lado * 0.25 * s); P.rodilla.rotation.x = 0.7 * s; O.rodilla.rotation.x = 0.3 * s;
+      bI.hombro.rotation.set(0, 0, 0.4 + 0.9 * s); bD.hombro.rotation.set(0, 0, -0.4 - 0.9 * s); bI.codo.rotation.x = bD.codo.rotation.x = -0.4;
+    }
+  }
   const ct = e.control;
   if (ct) {                                               // primer toque: amortigua con el pie o el muslo; el arquero tapa con la pierna o el pecho
     const k = Math.sin(Math.min(1, ct.t / 0.36) * Math.PI), P = ct.lado > 0 ? I : D, O = ct.lado > 0 ? D : I;
@@ -263,7 +295,25 @@ export function animarJugador(c, e) {
   }
 
   const a = e.accion;
-  if (a?.tipo === 'patada') {
+  if (a?.tipo === 'patada' && a.estilo === 'cabeza') {    // salta, se arquea hacia atrás y mete el frentazo
+    const t = a.t, s = Math.sin(lerp(0, 1, t / 0.45) * Math.PI), golpe = lerp(0, 1, (t - 0.08) / 0.1);
+    elev = s * 0.42; c.torso.rotation.x = lerp(-0.4, 0.55, golpe) * s; c.cabeza.rotation.x = lerp(-0.3, 0.5, golpe) * s;
+    bI.hombro.rotation.set(0.3, 0, 1.0); bD.hombro.rotation.set(0.3, 0, -1.0); bI.codo.rotation.x = bD.codo.rotation.x = -0.6;
+    I.cad.rotation.x = D.cad.rotation.x = 0.25 * s; I.rodilla.rotation.x = D.rodilla.rotation.x = 0.7 * s;
+  } else if (a?.tipo === 'patada' && a.estilo === 'chilena') {   // de espaldas en el aire, tijera con la derecha
+    const t = a.t, k = lerp(0, 1, t / 0.58), s = Math.sin(k * Math.PI), golpe = lerp(0, 1, (t - 0.12) / 0.1);
+    vuelta = -1.45 * s; elev = s * 0.55;
+    D.cad.rotation.x = lerp(-0.4, -2.0, golpe) * s; D.rodilla.rotation.x = lerp(1.2, 0.1, golpe) * s;
+    I.cad.rotation.x = lerp(-1.5, -0.3, golpe) * s; I.rodilla.rotation.x = 0.9 * s;
+    bI.hombro.rotation.set(0.5 * s, 0, 1.2 * s + 0.2); bD.hombro.rotation.set(0.5 * s, 0, -1.2 * s - 0.2);
+    c.cabeza.rotation.x = 0.35 * s;
+  } else if (a?.tipo === 'patada' && a.estilo === 'volea') {     // de costado, con el cuerpo inclinado y la pierna a la altura del balón
+    const t = a.t, s = Math.sin(lerp(0, 1, t / 0.45) * Math.PI), golpe = lerp(0, 1, (t - 0.05) / 0.1);
+    rotZ = 0.55 * s || 1e-6; elev = 0.12 * s;
+    D.cad.rotation.set(lerp(0.5, -1.3, golpe) * s, 0, -0.95 * s); D.rodilla.rotation.x = lerp(1.3, 0.1, golpe) * s;
+    I.rodilla.rotation.x = 0.3 * s;
+    bI.hombro.rotation.set(0, 0, 1.3 * s + 0.2); bD.hombro.rotation.set(0, 0, -0.6 * s - 0.2);
+  } else if (a?.tipo === 'patada') {
     const t = a.t, k = a.fuerza ?? 0.6;
     const atras = t < 0.14 ? lerp(0, 0.9 * k + 0.3, t / 0.14) : lerp(0.9 * k + 0.3, -1.4 * k - 0.2, (t - 0.14) / 0.14);
     const vuelve = t > 0.32 ? lerp(-1.4 * k - 0.2, 0, (t - 0.32) / 0.25) : atras;
@@ -304,6 +354,17 @@ export function animarJugador(c, e) {
       arriba.cad.rotation.set(-0.7 * tend - 0.3 * (1 - prep), 0, 0); arriba.rodilla.rotation.x = 0.9 * tend + 0.7 * (1 - vuelo) * prep;
       abajo.cad.rotation.set(0.2 * tend - 0.3 * (1 - prep), 0, 0); abajo.rodilla.rotation.x = 0.15 * tend + 0.8 * (1 - vuelo) * prep;
     }
+  } else if (a?.tipo === 'caida') {
+    // Falta recibida: cae de costado, se agarra la pierna unos segundos y se levanta
+    const t = a.t, s = a.lado || 1, cae = lerp(0, 1, t / 0.28), sube = lerp(0, 1, (t - 1.45) / 0.6), tend = cae * cae * (3 - 2 * cae) * (1 - sube * sube * (3 - 2 * sube));
+    rotZ = -s * 1.45 * tend || 1e-6; elev = Math.sin(lerp(0, 1, t / 0.3) * Math.PI) * 0.2 + 0.13 * tend;
+    cy = 0.95 - 0.12 * Math.sin(sube * Math.PI);
+    const duele = Math.sin(t * 7) * 0.06 * tend, arriba = s > 0 ? D : I, abajo = s > 0 ? I : D;
+    arriba.cad.rotation.set(-1.25 * tend + duele, 0, 0); arriba.rodilla.rotation.x = 1.7 * tend;      // la pierna golpeada, recogida
+    abajo.cad.rotation.set(-0.25 * tend, 0, 0); abajo.rodilla.rotation.x = 0.4 * tend;
+    bI.hombro.rotation.set(-1.25 * tend, 0, 0.2 - 0.35 * tend); bD.hombro.rotation.set(-1.25 * tend, 0, -0.2 + 0.35 * tend);   // las dos manos a la rodilla
+    bI.codo.rotation.x = bD.codo.rotation.x = -0.7 * tend - 0.15;
+    c.torso.rotation.set(0.45 * tend, 0, 0); c.cabeza.rotation.set(0.3 * tend + duele, 0, 0);
   } else if (a?.tipo === 'barrida') {
     const t = Math.min(1, a.t / 0.2);
     cy = lerp(0.95, 0.42, t); c.raiz.rotation.x = -0.9 * t; c.torso.rotation.x = 0.3;
@@ -312,7 +373,12 @@ export function animarJugador(c, e) {
 
   if (e.pose !== c.poseAntes) { c.poseAntes = e.pose; c.tp = 0; }
   c.tp += e.dt;
-  if (e.pose === 'saltito') {                             // un solo salto antes de la carrera: se agacha, salta y cae
+  if (e.pose === 'tarjeta') {                             // el árbitro: brazo en alto con la tarjeta, la otra mano a la cintura
+    bD.hombro.rotation.set(-0.25, 0, -2.85); bD.codo.rotation.x = -0.08;
+    bI.hombro.rotation.set(0.15, 0, 0.45); bI.codo.rotation.x = -1.3;
+    c.torso.rotation.set(-0.05, 0, 0); c.cabeza.rotation.set(0.08, 0, 0);
+    I.cad.rotation.z = 0.1; D.cad.rotation.z = -0.1;
+  } else if (e.pose === 'saltito') {                             // un solo salto antes de la carrera: se agacha, salta y cae
     const u = Math.min(1, c.tp / 0.5);
     const agacha = u < 0.22 ? u / 0.22 : u < 0.78 ? Math.max(0, 1 - (u - 0.22) / 0.12) : Math.sin((u - 0.78) / 0.22 * Math.PI) * 0.8;   // flexión al tomar impulso y al caer
     const aire = u > 0.22 && u < 0.78 ? Math.sin((u - 0.22) / 0.56 * Math.PI) : 0;
@@ -324,6 +390,59 @@ export function animarJugador(c, e) {
     bI.hombro.rotation.set(brazo, 0, 0.14); bD.hombro.rotation.set(brazo, 0, -0.14);
     bI.codo.rotation.x = bD.codo.rotation.x = -0.55 - 0.3 * aire;
     c.torso.rotation.set(0.06 + 0.16 * agacha, 0, 0); c.cabeza.rotation.set(-0.1 * agacha, 0, 0);
+  } else if (e.pose === 'festejo' && e.festejo && e.festejo.t > 1.4 && e.festejo.tipo !== 'avion') {
+    // Festejos del goleador: cada gol toca uno distinto
+    const u = e.festejo.t - 1.4, tipo = e.festejo.tipo;
+    if (tipo === 'giro') {                                // salto con vuelta entera y caída de piernas abiertas, brazos abajo
+      const prep = lerp(0, 1, u / 0.2) * (1 - lerp(0, 1, (u - 0.2) / 0.1)), k = lerp(0, 1, (u - 0.2) / 0.6), aire = Math.sin(k * Math.PI), cae = lerp(0, 1, (u - 0.8) / 0.12);
+      elev = aire * 0.72; giroY = k * Math.PI * 2; cy = 0.95 - 0.14 * prep - 0.1 * Math.sin(cae * Math.PI);
+      I.cad.rotation.set(-0.4 * prep, 0, 0.3 * cae + 0.1 * aire); D.cad.rotation.set(-0.4 * prep, 0, -0.3 * cae - 0.1 * aire);
+      I.rodilla.rotation.x = D.rodilla.rotation.x = 0.8 * prep + 0.5 * aire * (1 - cae);
+      const az = lerp(2.4 * aire + 0.3, 0.55, cae);
+      bI.hombro.rotation.set(0.4 * cae, 0, az); bD.hombro.rotation.set(0.4 * cae, 0, -az);
+      bI.codo.rotation.x = bD.codo.rotation.x = -0.06;
+      c.torso.rotation.set(-0.14 * cae, 0, 0); c.cabeza.rotation.set(-0.22 * cae, 0, 0);
+    } else if (tipo === 'rodillas') {                     // se desliza de rodillas con los brazos abiertos
+      const s = lerp(0, 1, u / 0.22);
+      cy = lerp(0.95, 0.5, s);
+      I.cad.rotation.set(0.28 * s, 0, 0.2 * s); D.cad.rotation.set(0.28 * s, 0, -0.2 * s);
+      I.rodilla.rotation.x = D.rodilla.rotation.x = 1.95 * s; I.tobillo.rotation.x = D.tobillo.rotation.x = 0.9 * s;
+      const az = 1.2 + 1.1 * s + Math.sin(u * 5) * 0.06;
+      bI.hombro.rotation.set(0, 0, az); bD.hombro.rotation.set(0, 0, -az); bI.codo.rotation.x = bD.codo.rotation.x = -0.2;
+      c.torso.rotation.set(-0.32 * s, 0, 0); c.cabeza.rotation.set(-0.45 * s, 0, 0);
+    } else if (tipo === 'cruzado') {                      // se planta, cruza los brazos y mira a la tribuna con el mentón arriba
+      const s = lerp(0, 1, u / 0.25);
+      I.cad.rotation.set(0, 0, 0.16 * s); D.cad.rotation.set(0, 0, -0.16 * s); I.rodilla.rotation.x = D.rodilla.rotation.x = 0.04;
+      bI.hombro.rotation.set(-1.0 * s, 0, 0.1 - 0.65 * s); bD.hombro.rotation.set(-1.0 * s, 0, -0.1 + 0.65 * s);
+      bI.codo.rotation.x = bD.codo.rotation.x = -1.75 * s;
+      c.torso.rotation.set(-0.1 * s, 0, 0); c.cabeza.rotation.set(-0.2 * s + Math.sin(u * 5) * 0.05, Math.sin(u * 1.8) * 0.3 * s, 0);
+    } else if (tipo === 'baile') {                        // baila: cadera de lado a lado y brazos al ritmo
+      const b = Math.sin(u * 8.5), ab = Math.abs(b);
+      cy = 0.9 + 0.04 * ab; giroY = b * 0.22;
+      c.torso.rotation.set(0.05, b * 0.25, b * 0.18); c.cabeza.rotation.set(-0.1, 0, -b * 0.15);
+      I.cad.rotation.set(-0.2, 0, 0.12 + Math.max(0, b) * 0.3); D.cad.rotation.set(-0.2, 0, -0.12 + Math.min(0, b) * 0.3);
+      I.rodilla.rotation.x = D.rodilla.rotation.x = 0.35 + 0.25 * ab;
+      bI.hombro.rotation.set(-0.9 + b * 0.55, 0, 0.5); bD.hombro.rotation.set(-0.9 - b * 0.55, 0, -0.5);
+      bI.codo.rotation.x = bD.codo.rotation.x = -1.5;
+    } else if (tipo === 'cielo') {                        // rodilla al piso, una mano al pecho y la otra señalando al cielo
+      const s = lerp(0, 1, u / 0.3);
+      cy = lerp(0.95, 0.6, s);
+      I.cad.rotation.set(-1.45 * s, 0, 0.05); I.rodilla.rotation.x = 1.5 * s;
+      D.cad.rotation.set(0.15 * s, 0, -0.05); D.rodilla.rotation.x = 1.75 * s; D.tobillo.rotation.x = 0.8 * s;
+      bI.hombro.rotation.set(-0.15, 0, 0.1 + 2.85 * s); bI.codo.rotation.x = -0.05;
+      bD.hombro.rotation.set(-0.9 * s, 0, 0.45 * s); bD.codo.rotation.x = -1.9 * s;
+      c.torso.rotation.set(-0.08 * s, 0, 0); c.cabeza.rotation.set(-0.5 * s, 0, 0);
+    } else {                                              // mortal hacia atrás: se agacha, despega, gira recogido a ritmo parejo y cae flexionando
+      const prep = lerp(0, 1, u / 0.18) * (1 - lerp(0, 1, (u - 0.18) / 0.06)), k = lerp(0, 1, (u - 0.2) / 0.56), aire = 4 * k * (1 - k), fin = lerp(0, 1, (u - 0.76) / 0.22);
+      const recoge = lerp(0, 1, k / 0.25) * (1 - lerp(0, 1, (k - 0.72) / 0.28));       // se hace bolita en el medio y se abre para caer
+      vuelta = -Math.PI * 2 * (k * 0.85 + 0.15 * k * k * (3 - 2 * k)); elev = aire * 0.78;
+      cy = 0.95 - 0.2 * prep - 0.16 * Math.sin(fin * Math.PI);
+      I.cad.rotation.x = D.cad.rotation.x = -0.55 * prep - 1.7 * recoge - 0.4 * Math.sin(fin * Math.PI); I.rodilla.rotation.x = D.rodilla.rotation.x = 1.0 * prep + 2.0 * recoge + 0.7 * Math.sin(fin * Math.PI);
+      const az = 0.2 + 2.35 * fin + (fin >= 1 ? Math.sin(u * 9) * 0.1 : 0);
+      bI.hombro.rotation.set(0.8 * prep - 1.2 * recoge, 0, az); bD.hombro.rotation.set(0.8 * prep - 1.2 * recoge, 0, -az);
+      bI.codo.rotation.x = bD.codo.rotation.x = -0.2 - 1.1 * recoge;
+      c.torso.rotation.x = 0.25 * recoge; c.cabeza.rotation.x = 0.3 * recoge - 0.3 * fin;
+    }
   } else if (e.pose === 'festejo') {
     if (e.vel > 1.5) {                                    // corre a festejar con los brazos abiertos, como avión
       const bal = Math.sin(c.t * 3.2) * 0.16;
@@ -353,6 +472,12 @@ export function animarJugador(c, e) {
   }
 
   c.cadera.position.y = cy;
-  c.raiz.position.y = elev;                               // despegue real del suelo (estirada, saltos)
+  c.raiz.position.y = elev;
+  if (vuelta) {                                           // la vuelta gira alrededor de la cintura, no de los pies
+    const r = 0.78, yw = c.raiz.rotation.y;                 // recogido, el cuerpo gira sobre un punto más bajo
+    c.raiz.rotation.x = vuelta; c.raiz.position.y += r * (1 - Math.cos(vuelta));
+    c.raiz.position.x -= r * Math.sin(vuelta) * Math.sin(yw); c.raiz.position.z -= r * Math.sin(vuelta) * Math.cos(yw);
+  }
+  if (giroY) c.raiz.rotation.y += giroY;                               // despegue real del suelo (estirada, saltos)
   c.raiz.rotation.z = rotZ || c.raiz.rotation.z;
 }
