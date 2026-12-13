@@ -44,30 +44,23 @@ export const BAGGIO = {
   amarillo: { id: 'bra', nombre: 'Brasil', corto: 'BRA', camiseta: '#f6d32d', detalle: '#1d8a43', short: '#1d4fa0', medias: '#ffffff', piel: 2, ata: 90, def: 86, vel: 84, arq: 88 },
 };
 
-// Hoja con los logos de los patrocinadores y dónde está cada uno: [x, y, ancho, alto] en píxeles.
+// Logos de los patrocinadores: un archivo por marca.
 export const LOGOS = {
-  hoja: 'img/logos_sponsor.jpeg',
-  recortes: {
-    pragmatic: [22, 148, 348, 120],
-    holistec: [480, 126, 166, 166],
-    gperu: [766, 124, 326, 170],
-    pjg: [28, 404, 336, 106],
-    imports: [488, 382, 148, 148],
-    anthony: [760, 398, 336, 120],
-    anthonyCara: [767, 403, 108, 108],
-  },
+  pragmatic: 'img/pragmatic.png', holistec: 'img/holistec.png', gperu: 'img/gperu.png',
+  pjg: 'img/pjg.png', imports: 'img/imports.png', anthony: 'img/anthony.png', anthonyCara: 'img/anthony-cara.png',
 };
 
-// Vallas publicitarias: logo (clave de LOGOS.recortes) o solo texto.
+// Vallas LED: una marca por valla. logo = clave de LOGOS; al = texto grande junto a un logo cuadrado;
+// sin logo se escribe «texto». fondo y acento definen el panel.
 export const PATROCINADORES = [
-  { texto: 'PRAGMATIC', logo: 'pragmatic', fondo: '#ffffff', tinta: '#111111' },
-  { texto: 'HOLISTEC', logo: 'holistec', fondo: '#0b1554', tinta: '#ffffff' },
-  { texto: 'BENCHIPS', fondo: '#ffb703', tinta: '#1d1d1d' },
-  { texto: 'PJG SYSTEM', logo: 'pjg', fondo: '#ffffff', tinta: '#16245c' },
-  { texto: 'G PERÚ', logo: 'gperu', fondo: '#10141f', tinta: '#ffffff' },
-  { texto: 'IMPORTS KING', logo: 'imports', fondo: '#ffffff', tinta: '#111111' },
-  { texto: 'ANTHONY BALDOCEDA', logo: 'anthony', fondo: '#ffffff', tinta: '#111111' },
-  { texto: 'JMD LEARNING', fondo: '#1e3a8a', tinta: '#ffffff' },
+  { texto: 'PRAGMATIC', logo: 'pragmatic', fondo: '#ffffff', acento: '#8b1e63', tinta: '#111111' },
+  { texto: 'HOLISTEC', logo: 'holistec', al: 'HOLISTEC', fondo: '#010136', acento: '#39b54a', tinta: '#ffffff' },
+  { texto: 'PJG SYSTEM', logo: 'pjg', fondo: '#ffffff', acento: '#2d6fd2', tinta: '#16245c' },
+  { texto: 'G PERÚ', logo: 'gperu', fondo: '#0e121d', acento: '#c9a15c', tinta: '#ffffff' },
+  { texto: 'BENCHIPS', fondo: '#ffb703', acento: '#1d1d1d', tinta: '#1d1d1d' },
+  { texto: 'IMPORTS KING', logo: 'imports', al: 'IMPORTS KING', fondo: '#ffffff', acento: '#111111', tinta: '#111111' },
+  { texto: 'ANTHONY BALDOCEDA', logo: 'anthony', fondo: '#ffffff', acento: '#111111', tinta: '#111111' },
+  { texto: 'JMD LEARNING', fondo: '#1e3a8a', acento: '#f2c14e', tinta: '#ffffff' },
 ];
 
 // Tifo gigante en la tribuna detrás del arco de los penales: la cara sale de la hoja de logos.

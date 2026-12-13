@@ -1,7 +1,7 @@
 // main.js — Arma la escena, el bucle de paso fijo y los modos: Copa, amistoso, penales y Baggio.
 
 import * as THREE from 'three';
-import { EQUIPOS, BAGGIO } from './config.js';
+import { EQUIPOS, BAGGIO, PATROCINADORES, LOGOS } from './config.js';
 import { crearEntrada } from './motor/entrada.js';
 import { Director } from './motor/camaras.js';
 import { crearEstadio } from './mundo/estadio.js';
@@ -100,6 +100,9 @@ chips($('optEquipo'), EQUIPOS.map((e) => [e.id, `<i style="background:${e.camise
 chips($('optDuracion'), [[2, '2 min'], [4, '4 min'], [6, '6 min']], 'duracion');
 chips($('optDificultad'), [[0, 'Fácil'], [1, 'Normal'], [2, 'Difícil']], 'dificultad');
 chips($('optClima'), [['sol', 'Sol'], ['cambia', 'Sol → lluvia'], ['lluvia', 'Lluvia']], 'clima');
+
+$('sponsors').innerHTML = PATROCINADORES.filter((p) => p.logo).map((p) =>
+  `<div class="sp ${p.fondo !== '#ffffff' ? 'oscuro' : ''}" style="background:${p.fondo};--ac:${p.acento}"><img src="${LOGOS[p.logo]}" alt="${esc(p.texto)}"></div>`).join('');
 
 $('menu').addEventListener('click', (e) => {
   const b = e.target.closest('.modo'); if (!b) return;

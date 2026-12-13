@@ -119,41 +119,72 @@ function arco(lado) {
   return g;
 }
 
-// Vallas LED: cada valla muestra dos patrocinadores y la imagen corre despacio.
+// Vallas LED: una marca por valla, grande. Todas las marcas viven en un atlas (una fila por marca)
+// y cada cierto tiempo las vallas «ruedan» a la marca siguiente, como los LED de un estadio.
 function crearVallas(escena) {
-  const tex = lienzo(4096, 128, (c, w, h) => {
-    const n = PATROCINADORES.length, ancho = w / n;
-    PATROCINADORES.forEach((p, i) => {
-      const x = i * ancho;
-      c.fillStyle = p.fondo || '#0f2740'; c.fillRect(x, 0, ancho, h);
-      c.fillStyle = p.tinta || '#fff'; c.font = '900 72px Impact, "Arial Black", system-ui, sans-serif';
-      c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(p.texto, x + ancho / 2, h / 2 + 4);
-      if (p.logo) logo(p.logo).then((img) => {
-        c.fillStyle = p.fondo || '#fff'; c.fillRect(x, 0, ancho, h);
-        const k = Math.min((ancho - 60) / img.width, (h - 10) / img.height);
-        c.drawImage(img, x + ancho / 2 - img.width * k / 2, h / 2 - img.height * k / 2, img.width * k, img.height * k);
-        tex.needsUpdate = true; for (const t of texturas) t.needsUpdate = true;
-      }).catch(() => {});
-    });
-  });
-  tex.wrapS = THREE.RepeatWrapping;
+  const N = PATROCINADORES.length, FW = 1024, FH = 296;
+  const cv = document.createElement('canvas'); cv.width = FW; cv.height = FH * N;
+  const c = cv.getContext('2d');
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  tex.wrapT = THREE.RepeatWrapping;
   const texturas = [];
-  const caja = new THREE.MeshStandardMaterial({ color: '#1b2128', roughness: 0.8 });
-  const tramo = 8, alto = 0.95;
-  let i = 0;
+  const refrescar = () => { tex.needsUpdate = true; for (const t of texturas) t.needsUpdate = true; };
+
+  const fila = (i, img) => {
+    const p = PATROCINADORES[i], y = i * FH;
+    c.save(); c.beginPath(); c.rect(0, y, FW, FH); c.clip();
+    c.fillStyle = p.fondo; c.fillRect(0, y, FW, FH);
+    const brillo = c.createLinearGradient(0, y, 0, y + FH);                 // brillo suave de panel
+    brillo.addColorStop(0, 'rgba(255,255,255,0.16)'); brillo.addColorStop(0.5, 'rgba(255,255,255,0)'); brillo.addColorStop(1, 'rgba(0,0,0,0.12)');
+    c.fillStyle = brillo; c.fillRect(0, y, FW, FH);
+    c.fillStyle = p.acento; c.fillRect(0, y, FW, 14); c.fillRect(0, y + FH - 14, FW, 14);   // filetes de marca
+    c.textBaseline = 'middle'; c.fillStyle = p.tinta;
+    const cy = y + FH / 2, altoUtil = FH - 64;
+    if (img && p.al) {                                                      // logo cuadrado + nombre grande
+      const k = altoUtil / img.height, w = img.width * k;
+      c.font = '900 118px Impact, "Arial Black", system-ui, sans-serif';
+      const tw = Math.min(c.measureText(p.al).width, FW - w - 150), total = w + 44 + tw, x0 = (FW - total) / 2;
+      c.drawImage(img, x0, cy - altoUtil / 2, w, altoUtil);
+      c.textAlign = 'left'; c.fillText(p.al, x0 + w + 44, cy + 6, tw);
+    } else if (img) {
+      const k = Math.min((FW - 110) / img.width, altoUtil / img.height);
+      c.drawImage(img, FW / 2 - img.width * k / 2, cy - img.height * k / 2, img.width * k, img.height * k);
+    } else {
+      c.font = '900 150px Impact, "Arial Black", system-ui, sans-serif'; c.textAlign = 'center';
+      c.fillText(p.texto, FW / 2, cy + 8, FW - 120);
+    }
+    c.fillStyle = 'rgba(0,0,0,0.10)';                                       // trama de LED
+    for (let yy = y; yy < y + FH; yy += 4) c.fillRect(0, yy, FW, 1);
+    for (let xx = 0; xx < FW; xx += 4) c.fillRect(xx, y, 1, FH);
+    c.restore();
+  };
+  PATROCINADORES.forEach((p, i) => { fila(i); if (p.logo) logo(p.logo).then((img) => { fila(i, img); refrescar(); }).catch(() => {}); });
+
+  const caja = new THREE.MeshStandardMaterial({ color: '#12161c', roughness: 0.7, metalness: 0.3 });
+  const tramo = 4, alto = 1.15;
+  const vallas = [];
   const poner = (x, z, ry) => {
-    const t = tex.clone(); t.needsUpdate = true; t.repeat.set(2 / PATROCINADORES.length, 1); t.offset.x = (i++ * 2) / PATROCINADORES.length;
+    const t = tex.clone(); t.needsUpdate = true; t.repeat.set(1, 1 / N);
     texturas.push(t);
-    const m = new THREE.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.55, roughness: 0.5 });
-    const v = new THREE.Mesh(new THREE.BoxGeometry(tramo - 0.1, alto, 0.15), [caja, caja, caja, caja, m, caja]);
-    v.position.set(x, alto / 2, z); v.rotation.y = ry; v.castShadow = true;
+    const m = new THREE.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.7, roughness: 0.45 });
+    const v = new THREE.Mesh(new THREE.BoxGeometry(tramo - 0.06, alto, 0.16), [caja, caja, caja, caja, m, caja]);
+    v.position.set(x, alto / 2 + 0.06, z); v.rotation.y = ry; v.castShadow = true;
     escena.add(v);
+    vallas.push({ t, base: vallas.length });
   };
   for (const s of [-1, 1]) {
     for (let x = -L / 2 - 4 + tramo / 2; x < L / 2 + 4; x += tramo) poner(x, s * (W / 2 + 2.8), s > 0 ? Math.PI : 0);
-    for (let z = -W / 2 + tramo / 2 - 2; z < W / 2 + 2; z += tramo) poner(s * (L / 2 + 3.6), z, s > 0 ? -Math.PI / 2 : Math.PI / 2);
+    for (let z = -W / 2 + tramo / 2 - 1; z < W / 2 + 1; z += tramo) poner(s * (L / 2 + 3.6), z, s > 0 ? -Math.PI / 2 : Math.PI / 2);
   }
-  return { actualizar(dt) { for (const t of texturas) t.offset.x += dt * 0.012; } };
+  // zócalo oscuro continuo bajo las vallas
+  let reloj = 0;
+  const colocar = () => {
+    const ciclo = 7, paso = Math.floor(reloj / ciclo), f = reloj / ciclo - paso;
+    const desliza = f > 0.92 ? (f - 0.92) / 0.08 : 0, suave = desliza * desliza * (3 - 2 * desliza);
+    for (const v of vallas) { const idx = (v.base + paso) % N + suave; v.t.offset.y = 1 - (idx + 1) / N; }
+  };
+  colocar();
+  return { actualizar(dt) { reloj += dt; colocar(); } };
 }
 
 // Tribunas escalonadas con público (instancias) que salta cuando hay gol.

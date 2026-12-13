@@ -86,7 +86,7 @@ export function crearTifo(escena) {
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   // La grada queda «de cabeza» respecto al plano: giramos la imagen 180°.
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(-1, -1); tex.offset.set(1, 1);
-  if (TIFO.logo) logo(TIFO.logo).then((cara) => { tex.image = cartulinas(lienzoTifo(cara), 280); tex.needsUpdate = true; }).catch(() => {});
+  if (TIFO.logo) logo(TIFO.logo).then((cara) => { tex.image = cartulinas(lienzoTifo(cara), 300); tex.needsUpdate = true; }).catch(() => {});
   // Misma geometría que la tribuna de fondo (prof 9, alto 6) detrás del arco +X
   const prof = 9, alto = 6, incl = Math.atan2(alto, prof), lado = Math.hypot(alto, prof);
   const g = new THREE.Group();

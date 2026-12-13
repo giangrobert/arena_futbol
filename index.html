@@ -78,12 +78,12 @@
   /* Pantallas (menú, copa, resultado, pausa) */
   .pantalla { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 24px; background: radial-gradient(ellipse at 30% 20%, rgba(11,18,32,.55), rgba(11,18,32,.88)); overflow: auto; }
   .pantalla.visible { display: flex; }
-  .caja { width: min(1040px, 96vw); }
-  .titulo { font: 900 clamp(48px, 9vw, 112px)/.9 var(--titulo); letter-spacing: .01em; margin: 0; text-transform: uppercase; }
+  .caja { width: min(1040px, 96vw); margin: auto; }
+  .titulo { font: 900 clamp(44px, min(9vw, 13vh), 112px)/.9 var(--titulo); letter-spacing: .01em; margin: 0; text-transform: uppercase; }
   .titulo span { color: var(--oro); }
-  .sub { margin: 10px 0 26px; color: #b8c4d6; font-size: 15px; letter-spacing: .04em; }
+  .sub { margin: 8px 0 16px; color: #b8c4d6; font-size: 15px; letter-spacing: .04em; }
   .modos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-  .modo { pointer-events: auto; cursor: pointer; text-align: left; border: 1px solid var(--borde); background: var(--vidrio); color: inherit; border-radius: 14px; padding: 16px; min-height: 150px; display: flex; flex-direction: column; gap: 6px; transition: transform .15s, border-color .15s, background .15s; font: inherit; }
+  .modo { pointer-events: auto; cursor: pointer; text-align: left; border: 1px solid var(--borde); background: var(--vidrio); color: inherit; border-radius: 14px; padding: 16px; min-height: 120px; display: flex; flex-direction: column; gap: 6px; transition: transform .15s, border-color .15s, background .15s; font: inherit; }
   .modo:hover, .modo:focus-visible { transform: translateY(-3px); border-color: var(--oro); background: rgba(20,30,50,.9); outline: none; }
   .modo b { font: 900 24px var(--titulo); letter-spacing: .02em; }
   .modo small { color: #9fb0c8; }
@@ -97,6 +97,15 @@
   .chip i { width: 10px; height: 14px; border-radius: 2px; }
   .chip[aria-pressed="true"] { border-color: var(--oro); background: rgba(242,193,78,.18); }
   .chip:focus-visible { outline: 2px solid var(--oro); }
+  .sponsors { margin-top: 14px; }
+  .sponsors h4 { margin: 0 0 8px; font: 800 11px system-ui; letter-spacing: .28em; color: #9fb0c8; text-transform: uppercase; display: flex; align-items: center; gap: 12px; }
+  .sponsors h4::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--borde), transparent); }
+  #sponsors { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+  .sp { height: 66px; border-radius: 12px; background: #fff; display: grid; place-items: center; padding: 10px 14px; box-shadow: 0 6px 18px rgba(0,0,0,.35), inset 0 -3px 0 var(--ac, #f2c14e); transition: transform .15s; }
+  .sp:hover { transform: translateY(-3px); }
+  .sp img { max-width: 100%; max-height: 46px; object-fit: contain; display: block; }
+  .sp.oscuro { padding: 6px; }
+  .sp.oscuro img { max-height: 54px; }
   .pie { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px 16px; color: #8e9bb0; font-size: 12px; }
   .btn { pointer-events: auto; cursor: pointer; border: 0; border-radius: 10px; padding: 12px 22px; font: 900 18px var(--titulo); letter-spacing: .04em; background: var(--oro); color: #111; }
   .btn.sec { background: rgba(255,255,255,.1); color: var(--tinta); border: 1px solid var(--borde); }
@@ -126,7 +135,7 @@
   .compartir .btn { text-decoration: none; font-size: 14px; padding: 8px 12px; background: #1d1d1d; color: #ffb703; }
   .compartir .btn.sec { background: rgba(0,0,0,.12); color: #1d1d1d; border-color: rgba(0,0,0,.2); }
   .cargando { position: fixed; inset: 0; display: grid; place-items: center; background: #0b1220; font: 900 32px var(--titulo); color: var(--oro); letter-spacing: .05em; z-index: 9; }
-  @media (max-width: 900px) { .modos { grid-template-columns: 1fr 1fr; } .opciones { grid-template-columns: 1fr 1fr; } .llave { grid-template-columns: 1fr 1fr; } .benchips { width: 240px; } }
+  @media (max-width: 900px) { #sponsors { grid-template-columns: repeat(3, 1fr); } .modos { grid-template-columns: 1fr 1fr; } .opciones { grid-template-columns: 1fr 1fr; } .llave { grid-template-columns: 1fr 1fr; } .benchips { width: 240px; } }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 <script type="importmap">{ "imports": { "three": "./lib/three/three.module.min.js" } }</script>
@@ -151,6 +160,7 @@
       <div class="grupo"><h4>Dificultad</h4><div class="chips" id="optDificultad"></div></div>
       <div class="grupo"><h4>Clima</h4><div class="chips" id="optClima"></div></div>
     </div>
+    <div class="sponsors" aria-label="Patrocinadores"><h4>Patrocinan</h4><div id="sponsors"></div></div>
     <div class="pie"><span><kbd>WASD</kbd> mover</span><span><kbd>Espacio</kbd> pase</span><span><kbd>K</kbd> tiro</span><span><kbd>Shift</kbd> correr</span><span><kbd>C</kbd> cámaras</span><span><kbd>L</kbd> lluvia</span><span>También con mando</span></div>
   </div>
 </section>
