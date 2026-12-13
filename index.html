@@ -82,14 +82,14 @@
   .titulo { font: 900 clamp(44px, min(9vw, 13vh), 112px)/.9 var(--titulo); letter-spacing: .01em; margin: 0; text-transform: uppercase; }
   .titulo span { color: var(--oro); }
   .sub { margin: 8px 0 16px; color: #b8c4d6; font-size: 15px; letter-spacing: .04em; }
-  .modos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .modos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
   .modo { pointer-events: auto; cursor: pointer; text-align: left; border: 1px solid var(--borde); background: var(--vidrio); color: inherit; border-radius: 14px; padding: 16px; min-height: 120px; display: flex; flex-direction: column; gap: 6px; transition: transform .15s, border-color .15s, background .15s; font: inherit; }
   .modo:hover, .modo:focus-visible { transform: translateY(-3px); border-color: var(--oro); background: rgba(20,30,50,.9); outline: none; }
   .modo b { font: 900 24px var(--titulo); letter-spacing: .02em; }
   .modo small { color: #9fb0c8; }
   .modo .etiqueta { align-self: flex-start; font: 800 10px system-ui; letter-spacing: .18em; padding: 2px 8px; border-radius: 999px; background: var(--oro); color: #111; }
   .modo.baggio { background: linear-gradient(135deg, rgba(31,79,168,.85), rgba(10,16,28,.9) 60%, rgba(246,211,45,.5)); }
-  .opciones { margin-top: 18px; display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 12px; }
+  .opciones { margin-top: 18px; display: grid; grid-template-columns: 1.5fr .85fr .95fr .95fr 1.05fr; gap: 12px; }
   .grupo { background: var(--vidrio); border: 1px solid var(--borde); border-radius: 12px; padding: 12px; }
   .grupo h4 { margin: 0 0 8px; font: 800 11px system-ui; letter-spacing: .18em; color: #9fb0c8; text-transform: uppercase; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -150,25 +150,44 @@
   <div class="caja">
     <h1 class="titulo">Copa <span>Arena</span></h1>
     <p class="sub">Fútbol 5 en 3D · Hackathon Ready Set Go · JMD Learning</p>
+    <p id="menuSede" aria-live="polite"></p>
     <div class="modos">
-      <button class="modo" data-modo="copa"><span class="etiqueta">TORNEO</span><b>Copa Arena</b><small>8 equipos, cuartos, semis y final. Si empatan, penales.</small></button>
-      <button class="modo" data-modo="amistoso"><b>Amistoso</b><small>Un partido rápido contra el rival que elijas.</small></button>
-      <button class="modo" data-modo="penales"><b>Tanda de penales</b><small>Cinco por lado y muerte súbita. Pateas y atajas.</small></button>
-      <button class="modo baggio" data-modo="baggio"><span class="etiqueta">1994</span><b>El penal de Baggio</b><small>Pasadena, la final. ¿Repites la historia o la cambias?</small></button>
+      <button class="modo m-copa" data-modo="copa" style="--c:#f2c14e"><svg class="arte" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M40 22h40v22a20 20 0 0 1-40 0z" fill="currentColor" fill-opacity=".16"/><path d="M40 28H24c0 16 6 24 18 26M80 28h16c0 16-6 24-18 26M60 64v16M44 96h32M50 80h20v16H50z"/><path d="M60 32l3 7 7 .6-5.4 4.6 1.8 7L60 47.5 53.600 51.2l1.800-7L50 39.600l7-.6z" fill="currentColor" stroke="none"/></svg><span class="num">01<i>Torneo</i></span><b>Copa Arena</b><small>8 equipos, cuartos, semis y final. Si empatan, penales.</small><span class="ir">Ir por la copa<i aria-hidden="true">→</i></span></button>
+      <button class="modo m-amistoso" data-modo="amistoso" style="--c:#4ade80"><svg class="arte" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="26" width="92" height="68" rx="4" fill="currentColor" fill-opacity=".12"/><path d="M60 26v68M14 46h14v28H14M106 46H92v28h14"/><circle cx="60" cy="60" r="13"/><circle cx="60" cy="60" r="2.500" fill="currentColor"/></svg><span class="num">02<i>Partido</i></span><b>Amistoso</b><small>Un partido rápido contra el rival que elijas.</small><span class="ir">Jugar<i aria-hidden="true">→</i></span></button>
+      <button class="modo m-penales" data-modo="penales" style="--c:#38bdf8"><svg class="arte" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 84V30h84v54" /><path d="M18 30l10 12h64l10-12M28 42v42M92 42v42M28 56h64M28 70h64M44 42v42M60 42v42M76 42v42" stroke-width="1.200" opacity=".55"/><circle cx="60" cy="100" r="9" fill="currentColor" fill-opacity=".2"/><path d="M60 95l4 3-1.500 5h-5L56 98z" fill="currentColor" stroke="none"/><path d="M60 86c8-14 16-22 26-30" stroke-dasharray="2 7"/></svg><span class="num">03<i>Desde los 9 m</i></span><b>Tanda de penales</b><small>Cinco por lado y muerte súbita. Pateas y atajas.</small><span class="ir">Patear<i aria-hidden="true">→</i></span></button>
+      <button class="modo m-libres" data-modo="libres" style="--c:#c084fc"><svg class="arte" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g fill="currentColor" fill-opacity=".18"><circle cx="40" cy="42" r="7"/><rect x="32" y="52" width="16" height="34" rx="6"/><circle cx="60" cy="40" r="7"/><rect x="52" y="50" width="16" height="36" rx="6"/><circle cx="80" cy="42" r="7"/><rect x="72" y="52" width="16" height="34" rx="6"/></g><path d="M14 104c10-62 60-98 94-84" stroke-dasharray="3 7"/><path d="M100 14l9 6-9 7" /><circle cx="14" cy="104" r="6" fill="currentColor"/></svg><span class="num">04<i>Con barrera</i></span><b>Tiros libres</b><small>Búscale el hueco o pásala por arriba de la barrera.</small><span class="ir">Patear<i aria-hidden="true">→</i></span></button>
+      <button class="modo m-baggio baggio" data-modo="baggio" style="--c:#f6d32d"><svg class="arte" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 78V40h100v38" /><path d="M10 40h100" stroke-width="5"/><circle cx="84" cy="18" r="9" fill="currentColor" fill-opacity=".25"/><path d="M40 104C52 70 66 40 80 24" stroke-dasharray="3 7"/><text x="60" y="76" text-anchor="middle" font-family="Impact, Arial Black, sans-serif" font-size="30" fill="currentColor" stroke="none" opacity=".5">1994</text></svg><span class="num">05<i>Pasadena 1994</i></span><b>El penal de Baggio</b><small>La final. ¿Repites la historia o la cambias?</small><span class="ir">Revivirlo<i aria-hidden="true">→</i></span></button>
     </div>
-    <div class="opciones">
-      <div class="grupo"><h4>Tu equipo</h4><div class="chips" id="optEquipo"></div></div>
-      <div class="grupo"><h4>Duración</h4><div class="chips" id="optDuracion"></div></div>
-      <div class="grupo"><h4>Dificultad</h4><div class="chips" id="optDificultad"></div></div>
-      <div class="grupo"><h4>Clima</h4><div class="chips" id="optClima"></div></div>
+    <div class="controles" aria-label="Controles">
+      <div class="cg"><h5>Moverse</h5><div class="wasd"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div><em>o flechas</em></div>
+      <div class="cg"><h5>Jugar</h5><span><kbd class="larga">Espacio</kbd><em>pase · quitar</em></span><span><kbd>K</kbd><em>tiro: mantén y suelta</em></span><span><kbd class="media">Shift</kbd><em>correr</em></span><span><kbd>Q</kbd><em>cambiar</em></span></div>
+      <div class="cg"><h5>Ver</h5><span><kbd>C</kbd><em>cámaras</em></span><span><kbd>L</kbd><em>lluvia</em></span><span><kbd>G</kbd><em>gráficos</em></span><span><kbd>P</kbd><em>pausa</em></span></div>
+      <div class="cg mando"><svg viewBox="0 0 48 30" width="34" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" aria-hidden="true"><path d="M14 4h20c7 0 11 9 11 17 0 6-5 7-8 3l-4-5H15l-4 5c-3 4-8 3-8-3C3 13 7 4 14 4z"/><path d="M14 10v7M10.500 13.500h7"/><circle cx="33" cy="11" r="1.500" fill="currentColor"/><circle cx="37" cy="15" r="1.500" fill="currentColor"/></svg><em>También<br>con mando</em></div>
     </div>
     <div class="sponsors" aria-label="Patrocinadores"><h4>Patrocinan</h4><div id="sponsors"></div></div>
-    <div class="pie"><span><kbd>WASD</kbd> mover</span><span><kbd>Espacio</kbd> pase</span><span><kbd>K</kbd> tiro</span><span><kbd>Shift</kbd> correr</span><span><kbd>C</kbd> cámaras</span><span><kbd>L</kbd> lluvia</span><span>También con mando</span></div>
   </div>
 </section>
 
 <section class="pantalla" id="copa" aria-label="Copa Arena"><div class="caja" id="copaCaja"></div></section>
 <section class="pantalla" id="resultado" aria-label="Resultado"><div class="caja" id="resultadoCaja"></div></section>
+<section class="pantalla" id="preparar" aria-label="Prepara el partido">
+  <div class="caja">
+    <p class="pp-modo" id="ppModo"></p>
+    <h2 class="titulo pp-titulo">Prepara el <span>partido</span></h2>
+    <div class="pp-paso"><h3><b>1</b>Elige tu equipo</h3><div class="chips equipos" id="optEquipo"></div></div>
+    <div class="pp-paso"><h3><b>2</b>Elige el estadio</h3><div class="sedes" id="optEstadio" aria-label="Estadio"></div></div>
+    <div class="pp-paso"><h3><b>3</b>Clima y reglas</h3>
+      <div class="pp-reglas">
+        <div class="grupo"><h4>Clima</h4><div class="chips" id="optClima"></div></div>
+        <div class="grupo" id="grupoDuracion"><h4>Duración</h4><div class="chips" id="optDuracion"></div></div>
+        <div class="grupo"><h4>Dificultad</h4><div class="chips" id="optDificultad"></div></div>
+        <div class="grupo"><h4>Gráficos</h4><div class="chips" id="optGraficos"></div></div>
+      </div>
+    </div>
+    <div class="acciones pp-acciones"><button class="btn sec" id="btnVolverPP">← Volver</button><button class="btn" id="btnJugarPP">Jugar →</button></div>
+  </div>
+</section>
+
 <section class="pantalla" id="pausa" aria-label="Pausa">
   <div class="caja" style="text-align:center">
     <h2 class="titulo">Pausa</h2>

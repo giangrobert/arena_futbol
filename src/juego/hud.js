@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { VISTAS } from '../motor/camaras.js';
 import { pintarLogos } from '../mundo/logos.js';
+import { escudo } from '../mundo/escudo.js';
 
 const SALIDAS = { banda: 'Saque de banda', corner: 'Tiro de esquina', meta: 'Saque de meta' };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -14,15 +15,15 @@ export function crearHud(raiz, { partido, director, eventos }) {
     <div class="marcador" id="marcador">
       <div class="pjg"><img data-logo="pjg" alt="PJG System"></div>
       <div class="fila">
-        <span class="eq"><i id="c0"></i><b id="n0"></b></span>
+        <span class="eq"><span class="esc" id="c0"></span><b id="n0"></b></span>
         <span class="goles" id="goles">0 - 0</span>
-        <span class="eq"><b id="n1"></b><i id="c1"></i></span>
+        <span class="eq"><b id="n1"></b><span class="esc" id="c1"></span></span>
         <span class="reloj" id="reloj">00:00</span>
       </div>
       <div class="penales" id="penales"></div>
       <div class="anuncio-gol" id="anuncioGol"></div>
     </div>
-    <div class="estado"><span id="etapa" class="pill oro"></span><span id="cam" class="pill"></span><span id="clima" class="pill"></span></div>
+    <div class="estado"><span id="etapa" class="pill oro"></span><span id="cam" class="pill"></span><span id="clima" class="pill"></span><span id="calidad" class="pill"></span></div>
     <div class="marco-pip" id="pip"><span>Cámara chica · <b id="pipNombre"></b></span></div>
     <div class="potencia" id="potencia"><div></div></div>
     <div class="aviso" id="aviso"></div>
@@ -32,22 +33,27 @@ export function crearHud(raiz, { partido, director, eventos }) {
       <b id="penalQuien"></b>
     </div>
     <aside class="benchips" id="benchips"></aside>
+    <canvas class="radar" id="radar" width="176" height="110"></canvas>
     <div class="ayuda" id="ayuda"></div>`;
   const $ = (id) => raiz.querySelector('#' + id);
   pintarLogos(raiz);
   const el = { goles: $('goles'), reloj: $('reloj'), cam: $('cam'), clima: $('clima'), etapa: $('etapa'), pot: $('potencia'), aviso: $('aviso'),
     anuncio: $('anuncioGol'), penales: $('penales'), banner: $('penalBanner'), quien: $('penalQuien'), bench: $('benchips'), ayuda: $('ayuda'), pip: $('pip'), pipNombre: $('pipNombre') };
   let avisoHasta = 0, anuncioHasta = 0, bannerHasta = 0;
-  const hud = { etapa: '', clima: 'Sol', modo: 'partido' };
+  const hud = { etapa: '', clima: 'Sol', modo: 'partido', calidad: '' };
+  // Escribe en el DOM solo cuando el texto cambia (evita trabajo del navegador en cada cuadro)
+  const memo = new Map();
+  const poner = (nodo, texto) => { if (memo.get(nodo) !== texto) { memo.set(nodo, texto); nodo.textContent = texto; } };
+  const calidadEl = $('calidad');
 
   hud.equipos = () => {
-    for (const e of [0, 1]) { $('c' + e).style.background = partido.datos[e].camiseta; $('n' + e).textContent = partido.datos[e].corto; }
+    for (const e of [0, 1]) { $('c' + e).innerHTML = escudo(partido.datos[e], 30); $('n' + e).textContent = partido.datos[e].corto; }
   };
   hud.avisar = (texto, clase = '', seg = 1.8) => { el.aviso.textContent = texto; el.aviso.className = 'aviso visible ' + clase; avisoHasta = performance.now() + seg * 1000; };
   hud.anunciarGol = (texto) => { el.anuncio.innerHTML = `<span>PJG SYSTEM ANUNCIA</span><b>${esc(texto)}</b>`; el.anuncio.classList.add('visible'); $('marcador').classList.add('gol'); anuncioHasta = performance.now() + 4200; };
   hud.bannerPenal = (texto, seg = 2.6) => { el.quien.textContent = texto; el.banner.classList.add('visible'); bannerHasta = performance.now() + seg * 1000; };
   hud.ayuda = (html) => { el.ayuda.innerHTML = html; el.ayuda.classList.toggle('oculta', !html); };
-  hud.ayudaPartido = () => hud.ayuda('<span><kbd>WASD</kbd> mover</span><span><kbd>Shift</kbd> correr</span><span><kbd>Espacio</kbd> pase / quitar</span><span><kbd>K</kbd> mantener y soltar: tiro</span><span><kbd>Q</kbd> cambiar</span><span><kbd>C</kbd> cámara</span><span><kbd>L</kbd> clima</span><span><kbd>M</kbd> sonido</span><span><kbd>P</kbd> pausa</span>');
+  hud.ayudaPartido = () => hud.ayuda('<span><kbd>WASD</kbd> mover</span><span><kbd>Shift</kbd> correr</span><span><kbd>Espacio</kbd> pase / quitar</span><span><kbd>K</kbd> mantener y soltar: tiro</span><span><kbd>Q</kbd> cambiar</span><span><kbd>C</kbd> cámara</span><span><kbd>V</kbd> cámara chica</span><span><kbd>L</kbd> clima</span><span><kbd>G</kbd> gráficos</span><span><kbd>M</kbd> sonido</span><span><kbd>P</kbd> pausa</span>');
 
   // Puntos de la tanda: ● gol, ✕ fallo, ○ pendiente
   hud.tanda = (tiros) => {
@@ -91,21 +97,50 @@ export function crearHud(raiz, { partido, director, eventos }) {
   eventos.on('inicio', () => { avisoHasta = 0; el.aviso.className = 'aviso'; });
 
   const v = new THREE.Vector3();
+  // Radar: la cancha vista desde arriba, con los 10 jugadores y el balón
+  const radar = $('radar'), rx = radar.getContext('2d');
+  let radarTurno = 0;
+  function dibujarRadar() {
+    const ver = !partido.tanda && hud.modo !== 'menu' && !document.body.classList.contains('en-repeticion');
+    if (memo.get('radar') !== ver) { memo.set('radar', ver); radar.style.display = ver ? '' : 'none'; }
+    if (!ver || (radarTurno++ & 1)) return;                // se redibuja un cuadro sí y otro no
+    const W = radar.width, H = radar.height, m = 8, L = 56, A = 34, kx = (W - m * 2) / L, kz = (H - m * 2) / A;
+    const X = (x) => m + (x + L / 2) * kx, Z = (z) => m + (z + A / 2) * kz;
+    rx.clearRect(0, 0, W, H);
+    rx.strokeStyle = 'rgba(255,255,255,.55)'; rx.lineWidth = 1;
+    rx.strokeRect(m, m, W - m * 2, H - m * 2);
+    rx.beginPath(); rx.moveTo(W / 2, m); rx.lineTo(W / 2, H - m); rx.moveTo(W / 2 + 12, H / 2); rx.arc(W / 2, H / 2, 12, 0, Math.PI * 2); rx.stroke();
+    for (const s of [-1, 1]) rx.strokeRect(s < 0 ? m : W - m - 18, H / 2 - 20, 18, 40);
+    for (const j of partido.todos) {
+      const activo = j === partido.activo && !partido.autopiloto;
+      rx.beginPath(); rx.arc(X(j.p.x), Z(j.p.z), activo ? 4.6 : 3.6, 0, Math.PI * 2);
+      rx.fillStyle = partido.datos[j.equipo].camiseta; rx.fill();
+      rx.lineWidth = activo ? 2 : 1; rx.strokeStyle = activo ? '#f2c14e' : j.equipo ? '#0b1220' : '#ffffff'; rx.stroke();
+    }
+    const b = partido.balon.p;
+    rx.beginPath(); rx.arc(X(b.x), Z(b.z), 2.6, 0, Math.PI * 2); rx.fillStyle = '#fff'; rx.fill(); rx.lineWidth = 1; rx.strokeStyle = '#000'; rx.stroke();
+  }
+
   hud.actualizar = () => {
+    dibujarRadar();
     const ahora = performance.now();
-    el.goles.textContent = `${partido.marcador[0]} - ${partido.marcador[1]}`;
-    el.reloj.textContent = partido.tanda ? 'PENALES' : partido.textoReloj;
-    el.cam.textContent = `Cámara · ${nombreVista(director)}`;
-    el.clima.textContent = hud.clima;
-    el.etapa.textContent = hud.etapa; el.etapa.style.display = hud.etapa ? '' : 'none';
+    poner(el.goles, `${partido.marcador[0]} - ${partido.marcador[1]}`);
+    poner(el.reloj, partido.tanda ? (partido.tanda.libre ? 'T. LIBRES' : 'PENALES') : partido.textoReloj);
+    poner(el.cam, `Cámara · ${nombreVista(director)}`);
+    poner(el.clima, hud.clima); poner(calidadEl, hud.calidad);
+    if (memo.get('etapa') !== hud.etapa) { memo.set('etapa', hud.etapa); el.etapa.textContent = hud.etapa; el.etapa.style.display = hud.etapa ? '' : 'none'; }
     if (ahora > avisoHasta) el.aviso.classList.remove('visible');
     if (ahora > anuncioHasta) { el.anuncio.classList.remove('visible'); $('marcador').classList.remove('gol'); }
     if (ahora > bannerHasta) el.banner.classList.remove('visible');
     // Marco de la cámara chica
     const cv = director.renderer.domElement;
-    const visiblePip = director.pip && director.chica !== director.activa;
-    el.pip.style.display = visiblePip ? '' : 'none';
-    if (visiblePip) { const q = director.rectChica(cv.clientWidth, cv.clientHeight); Object.assign(el.pip.style, { left: q.x + 'px', top: q.y + 'px', width: q.w + 'px', height: q.h + 'px' }); el.pipNombre.textContent = nombreVista(director, director.chica); }
+    const visiblePip = director.pipVisible;
+    if (memo.get('pipV') !== visiblePip) { memo.set('pipV', visiblePip); el.pip.style.display = visiblePip ? '' : 'none'; }
+    if (visiblePip) {
+      const q = director.rectChica(cv.clientWidth, cv.clientHeight), clave = `${q.x},${q.y},${q.w}`;
+      if (memo.get('pip') !== clave) { memo.set('pip', clave); Object.assign(el.pip.style, { left: q.x + 'px', top: q.y + 'px', width: q.w + 'px', height: q.h + 'px' }); }
+      poner(el.pipNombre, nombreVista(director, director.chica));
+    }
     // Barra de potencia sobre el jugador
     const carga = partido.tanda ? partido.tanda.carga : partido.carga;
     const j = partido.tanda ? partido.tanda.tirador : partido.activo;
