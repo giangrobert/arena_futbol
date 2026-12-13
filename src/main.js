@@ -17,6 +17,7 @@ import { crearCalidad } from './motor/calidad.js';
 import { crearRepeticion } from './juego/repeticion.js';
 import { presentar, cerrarPresentacion } from './juego/presentacion.js';
 import { escudo } from './mundo/escudo.js';
+import { crearArbitro } from './juego/arbitro.js';
 import { iniciarEntrada, transicion, activarParalaje, balonesFlotantes } from './juego/transiciones.js';
 
 // ---------------------------------------------------------------- escena
@@ -39,6 +40,7 @@ const sonido = crearSonido();
 const narrador = crearNarrador(sonido);
 const clima = crearClima({ escena, renderer, sol: estadio.sol, hemi: estadio.hemi, sonido });
 const partido = new Partido(escena, eventos);
+const arbitro = crearArbitro(escena, partido);
 const director = new Director(renderer, escena);
 const hud = crearHud(document.getElementById('hud'), { partido, director, eventos });
 const entrada = crearEntrada();
@@ -50,7 +52,7 @@ addEventListener('resize', ajustar); ajustar();
 const app = { entrada: true, cuadros: 0, modo: 'menu', opciones: { equipo: 'con', duracion: 4, dificultad: 1, clima: 'cambia', graficos: 'auto', estadio: 'auto' }, sede: null, copa: null, cruce: null, lento: 0, llovio: false };
 const $ = (id) => document.getElementById(id);
 const pantallas = ['menu', 'preparar', 'copa', 'resultado', 'pausa'];
-function mostrar(id) { for (const p of pantallas) $(p).classList.toggle('visible', p === id); $('hud').classList.toggle('oculto', !!id && id !== 'pausa'); }
+function mostrar(id) { for (const p of pantallas) $(p).classList.toggle('visible', p === id); $('hud').classList.toggle('oculto', !!id && id !== 'pausa'); if (id === 'menu' || id === 'preparar') sonido.musica('inicio'); }
 const equipo = (id) => EQUIPOS.find((e) => e.id === id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 try { Object.assign(app.opciones, JSON.parse(localStorage.getItem('arena-opciones') || '{}')); } catch {}
@@ -62,11 +64,14 @@ function verJugadores(si) {
 }
 const SEDES = Object.keys(ESTADIOS);
 let giraSede = 0, relojSede = 0;
+let compas = { pulso: 0, grave: 0, golpe: false, suena: false }, pulsoCss = 0, destello = 1;   // ritmo de la música en este cuadro
+const sinMovimiento = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function rotuloSede() { $('menuSede').innerHTML = `<small>Estadio</small><b>${esc(app.sede.nombre)}</b><span>${esc(app.sede.ciudad)} · ${AMBIENTES[app.sede.ambiente].nombre}</span>`; }
 function pasearSedes(real) {
   if (app.modo !== 'menu' || !$('menu').classList.contains('visible')) { relojSede = 0; return; }
   relojSede += real;
-  if (relojSede < 7) return;
+  // El cambio de estadio cae justo en un golpe de la música (si no suena, a los 7 segundos)
+  if (!(compas.suena ? (relojSede >= 6 && compas.golpe) || relojSede >= 8 : relojSede >= 7)) return;
   relojSede = -0.45;
   const lienzo = renderer.domElement; lienzo.style.transition = 'opacity .4s'; lienzo.style.opacity = 0;
   setTimeout(() => {
@@ -90,6 +95,21 @@ function fondoMenu() {
   mostrar('menu');
 }
 
+// Sorteo: el árbitro lanza la moneda en el centro y se anuncia quién saca
+function sortear(fin) {
+  if (app.modo === 'menu' || !partido.reanuda) return fin();
+  const d = partido.datos[partido.reanuda.equipo], modo = app.modo;
+  arbitro.p.set(0, 0, -2.4); arbitro.v.set(0, 0, 0); arbitro.yaw = 0; arbitro.sorteo = true; arbitro.ver(true);
+  partido.foco = arbitro; director.tomar('tarjeta', 2.6);
+  const el = document.createElement('div'); el.id = 'sorteo';
+  el.innerHTML = `<div class="moneda"><i></i></div><p><small>Sorteo</small><b>Saca ${esc(d.nombre)}</b></p>`;
+  document.body.append(el); requestAnimationFrame(() => el.classList.add('entra'));
+  setTimeout(() => {
+    el.remove(); arbitro.sorteo = false; if (partido.foco === arbitro) partido.foco = null;
+    if (app.modo === modo && app.presentando) fin();
+  }, 2400);
+}
+
 function empezarPartido({ local, visita, eliminatoria = false, etapa = '', ronda = -1 }) {
   partido.autopiloto = false; repeticion.limpiar();
   partido.configurar({ local, visita, duracion: app.opciones.duracion, eliminatoria, dificultad: app.opciones.dificultad }); verJugadores(true);
@@ -102,9 +122,10 @@ function empezarPartido({ local, visita, eliminatoria = false, etapa = '', ronda
   estadio.pantalla.dibujar({ local: local.corto, visita: visita.corto, goles: [0, 0], reloj: '00:00', mensaje: sede.nombre.toUpperCase() });
   mostrar(null);
   // Presentación de los equipos: el juego espera y la cámara recorre el estadio
-  app.presentando = true; director.tomar('grua', 8); estadio.publico.festejar(4);
-  presentar({ local, visita, etapa, sede }, () => { app.presentando = false; director.soltar(); sonido.silbato(); });
-  narrador.decir('inicio', [`¡Arranca el partido! ${local.nombre} contra ${visita.nombre}.`, `Rueda la pelota en la Copa Arena. ${local.nombre} y ${visita.nombre}.`], true);
+  app.presentando = true; director.tomar('grua', 8); estadio.publico.festejar(4); sonido.musica('inicio');
+  presentar({ local, visita, etapa, sede }, () => sortear(() => { app.presentando = false; director.soltar(); sonido.silbato(); sonido.musica(null); estadio.publico.festejar(2); sonido.ola(0.45, 3); narrador.decir('inicio', [`¡Arranca el partido! ${local.nombre} contra ${visita.nombre}.`, `Rueda la pelota en la Copa Arena.`], true); }));
+  // Como en los clásicos: el relator da la bienvenida mientras se presentan los equipos, y canta el arranque con el pitazo
+  narrador.decir('bienvenida', `¡Bienvenidos a la Copa Arena! Desde ${sede.nombre}, ${local.nombre} contra ${visita.nombre}. ¡Esto está por comenzar!`, true);
 }
 
 function empezarTanda({ local, visita, previos = null, guion = null, primero = 0, etapa = 'TANDA DE PENALES', libre = false }) {
@@ -116,9 +137,10 @@ function empezarTanda({ local, visita, previos = null, guion = null, primero = 0
 }
 
 function iniciarTanda({ previos = null, guion = null, primero = 0, etapa = 'TANDA DE PENALES', libre = false }) {
-  repeticion.limpiar();
+  repeticion.limpiar(); sonido.musica(null);
   director.soltar(); director.elegir('penal'); director.chica = 'arco'; director.pip = true;
   new Tanda(partido, { primero, previos, guion, libre });
+  estadio.pantalla.dibujar({ local: partido.datos[0].corto, visita: partido.datos[1].corto, goles: previos ? previos.map((t) => t.filter((x) => x).length) : [0, 0], mensaje: etapa });   // sin restos del partido anterior
   hud.etapa = etapa; hud.equipos(); hud.tanda(partido.tanda.tiros); hud.benchips(null, partido.tanda.tiros);
 }
 
@@ -148,6 +170,7 @@ function ponerSede({ local = null, visita = null, ronda = -1, fija = null } = {}
   const clave = fija || (el !== 'auto' ? el : ronda === 2 ? 'coliseo' : ronda === 1 ? 'arena' : local ? casaDe(local.id) : 'arena');
   app.sede = ESTADIOS[clave];
   clima.ambiente(estadio.sede(app.sede, local, visita));
+  partido.pelota(app.sede.balon);
   return app.sede;
 }
 const CIELOS = { dia: 'linear-gradient(#3f7fd1, #dce9f5 62%, #3d7a33 62%)', tarde: 'linear-gradient(#34479a, #ffab6b 62%, #3f6f2c 62%)', noche: 'linear-gradient(#040817, #1b2c5c 62%, #235a2a 62%)' };
@@ -227,7 +250,7 @@ function verCopa(mensaje = '') {
   $('btnNuevaCopa')?.addEventListener('click', () => { app.copa = new Copa(app.opciones.equipo); verCopa(); });
   $('btnMenuCopa')?.addEventListener('click', () => transicion(fondoMenu));
   if (campeon) {
-    estadio.publico.festejar(8);
+    estadio.publico.festejar(8); sonido.musica('final');
     if (campeon === c.tuyo) narrador.decir('campeon', `¡${c.equipo(campeon).nombre} es campeón de la Copa Arena! ¡Qué torneo!`, true);
   }
 }
@@ -273,7 +296,25 @@ function introBaggio() {
 
 // ---------------------------------------------------------------- eventos del juego
 eventos.on('tiro', ({ fuerza }) => { sonido.patada(fuerza ?? 0.8); if (!partido.tanda) narrador.decir('tiro', ['¡Remate!', '¡Dispara!', '¡Le pega al arco!']); });
-eventos.on('pase', () => sonido.patada(0.25));
+eventos.on('pase', () => { sonido.patada(0.25); relato.pases++; });
+// Relato continuo, como en los clásicos de consola: el relator acompaña la jugada sin pisar los momentos grandes
+const relato = { pases: 0, zona: 0, t: 0 };
+const enJuego = () => app.modo !== 'menu' && !partido.tanda && !partido.autopiloto && !app.presentando && partido.estado === 'juego' && !repeticion.activa;
+eventos.on('quite', () => { relato.pases = 0; if (enJuego() && Math.random() < 0.6) narrador.comentar('robo', ['¡Recupera la pelota!', '¡Gran quite!']); });
+eventos.on('salida', ({ tipo }) => {
+  relato.pases = 0; if (app.modo === 'menu' || partido.autopiloto) return;
+  if (tipo === 'corner') narrador.comentar('corner', 'Tiro de esquina. Suben los grandes al área.', 3000);
+  else if (tipo === 'banda' && Math.random() < 0.5) narrador.comentar('banda', 'Saque de banda.');
+});
+function relatar(dt) {
+  if (!enJuego()) { relato.t = 0; return; }
+  relato.t += dt;
+  const x = partido.balon.p.x, zona = x > 8 ? 1 : x < -8 ? -1 : 0;          // la pelota entra al último tercio
+  if (zona && zona !== relato.zona && narrador.comentar('ataque', ['¡Atención, que se viene el ataque!', 'Encara, busca el arco. ¡Peligro!'])) relato.t = 0;
+  relato.zona = zona;
+  if (relato.pases >= 2 && narrador.comentar('pase', ['Toca y se va. Buena circulación.', 'Juega en corto, con paciencia.'])) { relato.pases = 0; relato.t = 0; }
+  if (relato.t > 10 && narrador.comentar('ambiente', '¡Partidazo en la Copa Arena! La hinchada no para de alentar.')) relato.t = 0;
+}
 eventos.on('poste', () => { sonido.poste(); sonido.uy(); narrador.decir('poste', ['¡Al palo!', '¡Uy, en el poste!'], true); });
 eventos.on('atajada', () => { sonido.uy(); if (!partido.tanda) narrador.decir('atajada', ['¡Qué atajada!', '¡Lo saca el arquero!'], true); if (!partido.tanda && app.modo !== 'menu') director.tomar('arco', 1.6); });
 eventos.on('silbato', () => sonido.silbato());
@@ -283,9 +324,38 @@ eventos.on('gol', ({ equipo, marcador, minuto }) => {
   const d = partido.datos[equipo];
   sonido.gol(); estadio.publico.festejar(4);
   estadio.pantalla.dibujar({ gol: `${d.nombre.toUpperCase()} · ${minuto}'`, local: partido.datos[0].corto, visita: partido.datos[1].corto, goles: marcador });
-  narrador.decir('gol', [`¡Gooool! ¡Gol de ${d.nombre}!`, `¡Gooool! ¡Lo grita ${d.nombre}! PJG System lo anuncia: ${marcador[0]} a ${marcador[1]}.`], true);
-  director.tomar('arco', 1.6); setTimeout(() => app.modo !== 'menu' && !partido.tanda && !repeticion.activa && director.tomar('grua', 2), 1600);
-  repeticion.programar({ espera: 1.9, antes: 2.4, despues: 0.5, vel: 0.5, camara: 'arco' });
+  const ausp = ['Pragmatic', 'Holistec', 'G Perú', 'Benchips', 'Imports King'][(marcador[0] + marcador[1]) % 5];   // cada gol nombra a un auspiciador distinto
+  narrador.decir('gol', [`¡Gooool! ¡Gol de ${d.nombre}! Este gol llega gracias a ${ausp}.`, `¡Gooool! ¡Lo grita ${d.nombre}! PJG System lo anuncia: ${marcador[0]} a ${marcador[1]}. Con el apoyo de ${ausp}.`], true);
+  // Como en la tele: el balón en la red, la cámara se va con el que festeja y recién después la repetición
+  director.tomar('arco', 0.9); setTimeout(() => app.modo !== 'menu' && !partido.tanda && !repeticion.activa && partido.estado === 'gol' && director.tomar('festejo', 2.9), 900);
+  repeticion.programar({ espera: 3.8, antes: 2.4, despues: 0.5, vel: 0.5, camara: 'arco' });
+});
+eventos.on('finta', ({ j }) => { if (app.modo === 'menu') return; estadio.publico.festejar(0.7); if (!partido.autopiloto && j.equipo === partido.usuario) narrador.decir('finta', ['¡Olé!', '¡Qué finta!', '¡Lo dejó en el camino!'], false); });
+eventos.on('acrobacia', ({ tipo, clase }) => {
+  if (app.modo === 'menu') return;
+  const N = { cabeza: ['¡Cabezazo!', '¡De cabeza!'], chilena: ['¡De chilena!', '¡Qué chilena!'], volea: ['¡De volea!', '¡De primera!'] }[tipo];
+  const arqueroVolando = partido.todos.some((o) => o.arquero && o.accion?.tipo === 'estirada');   // sin cámara lenta si el arquero está en plena estirada: parecía congelado en el aire
+  if (clase === 'tiro') { app.lento = arqueroVolando ? 0 : tipo === 'chilena' ? 0.7 : 0.35; hud.avisar(N[0], '', 1.2); estadio.publico.festejar(0.8); narrador.decir('acrobacia', N, true); }
+});
+eventos.on('centro', () => { if (app.modo !== 'menu') narrador.decir('centro', ['¡Centro al área!', '¡La mandan al área!'], false); });
+eventos.on('falta', ({ j, rival, tarjeta }) => {
+  if (app.modo === 'menu') return;
+  const d = partido.datos[j.equipo];
+  // El golpe en cámara lenta y la cámara encima de los dos: que se vea que fue falta
+  app.lento = 0.55; sonido.uy(); estadio.publico.festejar(0.5);
+  hud.avisar('¡Falta!', 'gol', 1.3);
+  partido.foco = { p: rival.p, amonestado: j, get adelante() { const dx = j.p.x - rival.p.x, dz = j.p.z - rival.p.z, n = Math.hypot(dx, dz) || 1; return { x: dx / n, z: dz / n }; } };
+  const foco = partido.foco; director.tomar('tarjeta', tarjeta ? 1.9 : 2.3);
+  const soltar = (ms) => setTimeout(() => { if (partido.foco === foco || partido.foco === arbitro) partido.foco = null; }, ms);
+  if (!tarjeta) { narrador.decir('falta', ['¡Falta! Tiro libre.', 'El árbitro cobra la falta.', '¡Lo bajaron! Falta.'], true); soltar(2350); return; }
+  arbitro.mostrar(j, 4.4);
+  setTimeout(() => {                                      // después, el árbitro frente al infractor con la tarjeta en alto
+    if (app.modo === 'menu' || partido.estado !== 'saque' || repeticion.activa) return;
+    partido.foco = arbitro; director.tomar('tarjeta', 2.3);
+    hud.avisar(`Tarjeta amarilla · ${d.nombre}`, 'amarilla', 2.3);
+  }, 1900);
+  soltar(4300);
+  narrador.decir('amarilla', [`¡Falta y tarjeta amarilla para ${d.nombre}!`, `Amarilla. Fue fuerte la entrada de ${d.nombre}.`], true);
 });
 eventos.on('fintiempo', () => {
   sonido.silbato(true);
@@ -294,7 +364,7 @@ eventos.on('fintiempo', () => {
 });
 eventos.on('final', ({ marcador, penales, ganador }) => {
   if (app.modo === 'menu') return;
-  sonido.silbato(true);
+  sonido.silbato(true); sonido.musica('final');
   const d = partido.datos;
   const g = ganador ?? (marcador[0] > marcador[1] ? 0 : marcador[1] > marcador[0] ? 1 : null);
   if (app.modo !== 'baggio') narrador.decir('final', g === null ? 'Final del partido. Reparten puntos.' : `¡Final! Gana ${d[g].nombre}.`, !penales);
@@ -355,7 +425,7 @@ eventos.on('penal', ({ registro, tiros, guion }) => {
     sonido.gol(); estadio.publico.festejar(3);
     hud.avisar('¡GOL!', 'gol', 2.2); hud.anunciarGol(`¡GOL DE ${d.nombre.toUpperCase()} ${partido.tanda?.libre ? 'DE TIRO LIBRE' : 'DESDE EL PUNTO PENAL'}!`);
     estadio.pantalla.dibujar({ gol: `PENAL · ${d.nombre.toUpperCase()}`, local: partido.datos[0].corto, visita: partido.datos[1].corto, goles: partido.penales || tiros.map((t) => t.filter((x) => x.gol).length) });
-    narrador.decir('gol', guion ? '¡Gooool! ¡Cambió la historia! ¡Italia sigue con vida!' : [`¡Gooool! ¡Adentro! ${registro.kmh} kilómetros por hora.`, `¡Gol! Lo anuncia PJG System.`], true);
+    narrador.decir(guion ? 'gol' : 'golpenal', guion ? '¡Gooool! ¡Cambió la historia! ¡Italia sigue con vida!' : [`¡Gooool! ¡Adentro! ${registro.kmh} kilómetros por hora.`, `¡Gol! Lo anuncia PJG System.`], true);
   } else {
     sonido.uy();
     hud.avisar(registro.resultado, 'mal', 2.2);
@@ -379,6 +449,7 @@ function leerControles() {
   m.tiroMantiene = entrada.mantiene('tiro');
   if (entrada.solto('tiro')) m.tiroSuelta = true;
   if (entrada.pulso('cambiar')) m.cambiar = true;
+  if (entrada.pulso('finta')) m.finta = true;
   if (app.modo !== 'menu') {
     if (entrada.pulso('camara')) { director.soltar(); director.siguiente(); }
     for (let i = 0; i < director.claves.length; i++) if (entrada.pulso('cam' + (i + 1))) { director.soltar(); director.elegir(director.claves[i]); }
@@ -412,6 +483,11 @@ function cuadro(ahora) {
   leerControles();
   // Cámara lenta (penal de Baggio): el tiempo de juego va al 30 %
   app.lento = Math.max(0, app.lento - real);
+  // La música marca el compás: título y balones del menú, focos, carteles y brillo del estadio
+  compas = sonido.ritmo(real);
+  const golpeVisual = sinMovimiento ? 0 : compas.pulso;
+  estadio.ritmo(golpeVisual);
+  if (Math.abs(golpeVisual - pulsoCss) > 0.01 || (!golpeVisual && pulsoCss)) { pulsoCss = golpeVisual; document.documentElement.style.setProperty('--pulso', golpeVisual.toFixed(3)); }
   pasearSedes(real);
   const escala = pausado || repeticion.activa || app.presentando || app.modo === 'menu' ? 0 : app.lento > 0 ? 0.3 : 1;
   acumulado += real * escala;
@@ -426,9 +502,18 @@ function cuadro(ahora) {
     narrador.decir('lluvia', 'Atención: cambia el clima. Se nubla y empieza a llover en la Arena. La pelota va a correr más.', true);
   }
   // Repetición: en vez de animar el presente, se vuelve a poner en escena lo grabado
+  // Al terminar la repetición de un gol se saca del medio de frente, sin volver al festejo
+  if (app.enRepe && !repeticion.activa && partido.estado === 'gol') partido.tGol = partido.t - 99;
+  app.enRepe = repeticion.activa;
   if (!repeticion.reproducir(pausado ? 0 : real)) { partido.actualizarVisual(dj); if (app.modo !== 'menu') repeticion.grabar(dj); }
+  relatar(real);
+  sonido.animada = app.modo !== 'menu' && !pausado && !app.presentando;
+  arbitro.ver(app.modo !== 'menu' && !partido.tanda); arbitro.actualizar(arbitro.sorteo ? real : repeticion.activa ? 0 : dj);
+  if (app.presentando) partido.marca.visible = false;   // sin la flecha del jugador durante la presentación
   director.actualizar(real, partido);
+  renderer.toneMappingExposure /= destello;             // se quita el destello del cuadro anterior antes de que el clima calcule el suyo
   clima.actualizar(real, director.camara);
+  destello = 1 + golpeVisual * 0.07; renderer.toneMappingExposure *= destello;
   estadio.actualizar(real);
   if (app.modo !== 'menu' && !partido.tanda && partido.estado !== 'gol') estadio.pantalla.dibujar({ local: partido.datos[0].corto, visita: partido.datos[1].corto, goles: partido.marcador, reloj: partido.textoReloj, mensaje: hud.etapa || 'COPA ARENA 2026' });
   // Ahorros: con la entrada encima no se dibuja el 3D (salvo los primeros cuadros, que compilan
@@ -450,4 +535,4 @@ activarParalaje();
 iniciarEntrada({ alEntrar() { app.entrada = false; sonido.despertar(); sonido.silbato(); sonido.ola(0.4, 3); } });
 $('cargando').remove();
 requestAnimationFrame((t) => { antes = t; cuadro(t); });
-window.ARENA = { repeticion, grabador, calidad, partido, director, clima, app, estadio, eventos, iniciarTanda };
+window.ARENA = { arbitro, sonido, narrador, repeticion, grabador, calidad, partido, director, clima, app, estadio, eventos, iniciarTanda };

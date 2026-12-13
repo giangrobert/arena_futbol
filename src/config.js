@@ -69,8 +69,22 @@ export const TIFO = { texto: 'ANTHONY', lema: 'BALDOCEDA · EL JURADO DE LA AREN
 // Narrador con tu voz clonada: pon tus audios en audio/ y nómbralos aquí.
 // Si una lista está vacía, narra la voz del navegador con el texto de respaldo.
 export const NARRADOR = {
+  bienvenida: ['audio/bienvenida.mp3'],
   inicio: ['audio/inicio.mp3'],
-  gol: ['audio/gol-1.mp3', 'audio/gol-2.mp3'],
+  gol: ['audio/gol-1.mp3', 'audio/gol-2.mp3', 'audio/gol-3.mp3', 'audio/gol-4.mp3'],
+  golpenal: ['audio/golbenchips.mp3'],
+  // Relato continuo de la jugada
+  pase: ['audio/pase-1.mp3', 'audio/pase-2.mp3'],
+  robo: ['audio/robo-1.mp3'],
+  ataque: ['audio/ataque-1.mp3', 'audio/ataque-2.mp3'],
+  ambiente: ['audio/ambiente-1.mp3'],
+  corner: ['audio/corner.mp3'],
+  banda: ['audio/banda.mp3'],
+  finta: ['audio/finta.mp3'],
+  falta: ['audio/falta.mp3'],
+  amarilla: ['audio/amarilla.mp3'],
+  acrobacia: ['audio/acrobacia.mp3'],
+  centro: ['audio/centro.mp3'],
   tiro: ['audio/tiro.mp3'],
   atajada: ['audio/atajada.mp3'],
   poste: ['audio/poste.mp3'],
@@ -81,15 +95,21 @@ export const NARRADOR = {
   campeon: ['audio/campeon.mp3'],
 };
 
+// Música (archivos en music/). «vol» es el volumen de la pista y «reinicia» la hace empezar de cero cada vez.
+// Mientras se juega no hay música: solo el público y el narrador.
+export const MUSICA = {
+  inicio: { src: 'music/Match%20Night.mp3', vol: 0.45 },                      // entrada, menús y salida de los equipos
+  final: { src: 'music/Himno%20Ceremonial.mp3', vol: 0.5, reinicia: true },    // pitazo final, resultado y campeón
+};
 
 // Sedes de la Copa Arena. Cada una tiene su hora del día, su corte de césped, el color de sus
 // tribunas y si tiene techo. «casa» dice qué equipos juegan ahí de local.
 export const ESTADIOS = {
-  arena: { nombre: 'Arena JMD', ciudad: 'Lima', ambiente: 'dia', cesped: 'franjas', tono: '#3d7a33', techo: true, hormigon: '#69727c', casa: [] },
-  caldera: { nombre: 'La Caldera', ciudad: 'Arequipa', ambiente: 'tarde', cesped: 'bandas', tono: '#467a2e', techo: false, hormigon: '#8a5f4c', casa: ['vol', 'jag'] },
-  puerto: { nombre: 'Estadio del Puerto', ciudad: 'Callao', ambiente: 'dia', cesped: 'damero', tono: '#3a7d3a', techo: false, hormigon: '#8fa3b5', casa: ['tib', 'tor'] },
-  nido: { nombre: 'Nido del Cóndor', ciudad: 'Cusco', ambiente: 'tarde', cesped: 'aros', tono: '#3f7f38', techo: true, hormigon: '#5b6470', casa: ['con', 'hal'] },
-  fortaleza: { nombre: 'Fortaleza Esmeralda', ciudad: 'Iquitos', ambiente: 'noche', cesped: 'diagonal', tono: '#2f7436', techo: true, hormigon: '#3f5247', casa: ['esm', 'pum'] },
-  coliseo: { nombre: 'Coliseo de la Copa', ciudad: 'Lima', ambiente: 'noche', cesped: 'anchas', tono: '#357a35', techo: true, hormigon: '#2b3240', casa: [] },
+  arena: { balon: ['#f7f7f2', '#c8262c', '#1b1f2a'], nombre: 'Arena JMD', ciudad: 'Lima', ambiente: 'dia', cesped: 'franjas', tono: '#3d7a33', techo: true, hormigon: '#69727c', casa: [] },
+  caldera: { balon: ['#fff3d6', '#e2571e', '#7a1f12'], nombre: 'La Caldera', ciudad: 'Arequipa', ambiente: 'tarde', cesped: 'bandas', tono: '#467a2e', techo: false, hormigon: '#8a5f4c', casa: ['vol', 'jag'] },
+  puerto: { balon: ['#f4fbff', '#1f8fd6', '#0b2e5c'], nombre: 'Estadio del Puerto', ciudad: 'Callao', ambiente: 'dia', cesped: 'damero', tono: '#3a7d3a', techo: false, hormigon: '#8fa3b5', casa: ['tib', 'tor'] },
+  nido: { balon: ['#f7f7f2', '#f2b705', '#1b3f8f'], nombre: 'Nido del Cóndor', ciudad: 'Cusco', ambiente: 'tarde', cesped: 'aros', tono: '#3f7f38', techo: true, hormigon: '#5b6470', casa: ['con', 'hal'] },
+  fortaleza: { balon: ['#f2fff4', '#17a34a', '#0d3b22'], nombre: 'Fortaleza Esmeralda', ciudad: 'Iquitos', ambiente: 'noche', cesped: 'diagonal', tono: '#2f7436', techo: true, hormigon: '#3f5247', casa: ['esm', 'pum'] },
+  coliseo: { balon: ['#fff8dc', '#d4a017', '#15181d'], nombre: 'Coliseo de la Copa', ciudad: 'Lima', ambiente: 'noche', cesped: 'anchas', tono: '#357a35', techo: true, hormigon: '#2b3240', casa: [] },
 };
 export const casaDe = (id) => Object.keys(ESTADIOS).find((k) => ESTADIOS[k].casa.includes(id)) || 'arena';

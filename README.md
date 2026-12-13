@@ -31,6 +31,7 @@ node servidor.mjs        # http://localhost:8080
 
 ## Rúbrica
 - **Narrador**: `src/juego/narrador.js`. Pon tus audios con voz clonada en `audio/` y nómbralos en `NARRADOR` de `src/config.js`; sin audios narra la voz del navegador.
+- **Música**: `music/`, con las pistas nombradas en `MUSICA` de `src/config.js`. «Match Night» suena en la entrada, los menús y la salida de los equipos; durante el juego no hay música, y el himno entra con el pitazo final. La música baja sola cuando habla el narrador. El menú y el estadio se mueven con ella: el juego mide los graves en vivo y, en cada golpe, laten el título y los balones, destellan los focos, saltan los carteles y cambia el estadio.
 - **Vallas publicitarias** LED con los logos reales (Pragmatic, Holistec, G Perú, PJG System, Imports King, Anthony Baldoceda), recortados de `img/logos_sponsor.jpeg` (`LOGOS` y `PATROCINADORES` en `src/config.js`).
 - **Cámaras**: TV, jugador, aérea, detrás del arco y penal, más ventana chica y tomas de cine.
 - **Física**: gravedad, aire, efecto Magnus, botes, rodadura, postes, travesaño y red (`src/motor/fisica.js`).
