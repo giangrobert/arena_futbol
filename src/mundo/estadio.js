@@ -15,6 +15,16 @@ function lienzo(w, h, dibujar) {
   return t;
 }
 
+// Ambientes del estadio: misma cancha, otra hora del día. Cambian el sol (color, fuerza y altura),
+// la luz del cielo, la niebla, el cielo mismo y cuánto brillan los reflectores.
+export const AMBIENTES = {
+  dia: { nombre: 'Día', sol: 2.6, solColor: '#ffe6c4', solPos: [-30, 42, 22], hemi: 0.9, hemiCielo: '#dbe8ff', hemiSuelo: '#3d5a2c', niebla: '#bcd0e2', arriba: '#3f7fd1', horizonte: '#dce9f5', exp: 1.0, focos: 1.2, estrellas: 0 },
+  tarde: { nombre: 'Atardecer', sol: 2.5, solColor: '#ff9d5c', solPos: [-48, 20, 12], hemi: 1.0, hemiCielo: '#ffc7a1', hemiSuelo: '#4a3b2c', niebla: '#e9b08a', arriba: '#34479a', horizonte: '#ffab6b', exp: 1.0, focos: 2.2, estrellas: 0 },
+  noche: { nombre: 'Noche', sol: 2.1, solColor: '#e4ecff', solPos: [-16, 58, 14], hemi: 0.5, hemiCielo: '#6f86c9', hemiSuelo: '#1b2a1d', niebla: '#0b1428', arriba: '#040817', horizonte: '#1b2c5c', exp: 1.08, focos: 5, estrellas: 1 },
+};
+let matCielo = null, matFoco = null, estrellas = null, matHormigon = null, matTecho = null, suelo3d = null, hacerCesped = null;
+const cespedes = {};
+
 export function crearEstadio(escena) {
   const luces = iluminar(escena);
   cielo(escena);
@@ -25,8 +35,31 @@ export function crearEstadio(escena) {
   torres(escena);
   crearTifo(escena);
   const pantalla = crearPantalla(escena);
+  agruparFijas(escena);
+  // El estadio no se mueve: se congelan sus matrices para no recalcularlas en cada cuadro
+  escena.traverse((o) => { if (!o.isInstancedMesh && !o.isLight && !o.isScene) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
+  escena.updateMatrixWorld(true);
   return {
     ...luces, pantalla, publico,
+    // Viste el estadio como una sede: césped, tribunas, techo, hinchada y hora del día.
+    sede(e, local, visita) {
+      const k = `${e.cesped}|${e.tono}`;
+      suelo3d.material.map = cespedes[k] || (cespedes[k] = hacerCesped(e.cesped, e.tono)); suelo3d.material.needsUpdate = true;
+      matHormigon.color.set(e.hormigon);
+      for (const o of escena.children) if (o.isMesh && o.material === matTecho) o.visible = e.techo;
+      const neutros = ['#f4f4f0', '#222831', '#ff7f11', '#36a9e1', '#c8262c', '#17874a'];
+      publico.colorear(local ? [...Array(7).fill(local.camiseta), local.detalle, local.detalle, visita?.camiseta || local.camiseta, ...neutros.slice(0, 3)] : ['#1b3f8f', '#f2b705', '#6a3fa0', ...neutros]);
+      return this.ambientar(e.ambiente);
+    },
+    // Cambia la hora del día. Devuelve el ambiente para que el clima lo tome como base.
+    ambientar(clave) {
+      const a = AMBIENTES[clave] || AMBIENTES.dia;
+      luces.sol.position.set(...a.solPos); luces.hemi.groundColor.set(a.hemiSuelo);
+      matCielo.uniforms.arriba.value.set(a.arriba); matCielo.uniforms.horizonte.value.set(a.horizonte);
+      matCielo.uniforms.sol.value.set(...a.solPos).normalize(); matCielo.uniforms.astro.value = a.estrellas ? 0.35 : 1;
+      matFoco.emissiveIntensity = a.focos; estrellas.visible = !!a.estrellas;
+      return a;
+    },
     actualizar(dt) { vallas.actualizar(dt); publico.actualizar(dt); },
   };
 }
@@ -49,22 +82,36 @@ function cielo(escena) {
   const geo = new THREE.SphereGeometry(1400, 32, 16);
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { arriba: { value: new THREE.Color('#3f7fd1') }, horizonte: { value: new THREE.Color('#dce9f5') }, sol: { value: new THREE.Vector3(-30, 42, 22).normalize() } },
+    uniforms: { arriba: { value: new THREE.Color('#3f7fd1') }, horizonte: { value: new THREE.Color('#dce9f5') }, sol: { value: new THREE.Vector3(-30, 42, 22).normalize() }, astro: { value: 1 } },
     vertexShader: 'varying vec3 vd; void main(){ vd = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform vec3 arriba; uniform vec3 horizonte; uniform vec3 sol; varying vec3 vd;
+    fragmentShader: `uniform vec3 arriba; uniform vec3 horizonte; uniform vec3 sol; uniform float astro; varying vec3 vd;
       void main(){ float h = clamp(vd.y, 0.0, 1.0); vec3 c = mix(horizonte, arriba, pow(h, 0.55));
-      float s = max(dot(vd, sol), 0.0); c += vec3(1.0,0.9,0.7) * (pow(s, 400.0) * 1.5 + pow(s, 8.0) * 0.18);
+      float s = max(dot(vd, sol), 0.0); c += vec3(1.0,0.9,0.7) * (pow(s, 400.0) * 1.5 + pow(s, 8.0) * 0.18) * astro;
       gl_FragColor = vec4(c, 1.0); }`,
   });
   const s = new THREE.Mesh(geo, m); s.renderOrder = -2;
   escena.add(s);
+  matCielo = m;
+  // Estrellas para la noche
+  const p = [];
+  for (let i = 0; i < 700; i++) { const u = Math.random() * Math.PI * 2, v = 0.08 + Math.random() * 0.92, r = Math.sqrt(1 - v * v); p.push(Math.cos(u) * r * 1300, v * 1300, Math.sin(u) * r * 1300); }
+  const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  estrellas = new THREE.Points(ge, new THREE.PointsMaterial({ color: '#ffffff', size: 1.8, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.85, depthWrite: false }));
+  estrellas.visible = false; estrellas.renderOrder = -1; estrellas.frustumCulled = false;
+  escena.add(estrellas);
 }
 
 function cesped(escena) {
   const margen = 7, ancho = L + margen * 2, alto = W + margen * 2, px = 20;
-  const tex = lienzo(ancho * px, alto * px, (c, w, h) => {
-    c.fillStyle = '#3d7a33'; c.fillRect(0, 0, w, h);
-    for (let i = 0, x = 0; x < w; x += 4 * px, i++) { c.fillStyle = i % 2 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)'; c.fillRect(x, 0, 4 * px, h); }
+  // El corte del césped cambia en cada sede: franjas, bandas, damero, aros, diagonal…
+  const hacer = (patron, tono) => lienzo(ancho * px, alto * px, (c, w, h) => {
+    c.fillStyle = tono; c.fillRect(0, 0, w, h);
+    const claro = 'rgba(255,255,255,0.06)', oscuro = 'rgba(0,0,0,0.08)', t = 4 * px;
+    if (patron === 'bandas') for (let i = 0, y = 0; y < h; y += t, i++) { c.fillStyle = i % 2 ? claro : oscuro; c.fillRect(0, y, w, t); }
+    else if (patron === 'damero') for (let i = 0, x = 0; x < w; x += t, i++) for (let j = 0, y = 0; y < h; y += t, j++) { c.fillStyle = (i + j) % 2 ? claro : oscuro; c.fillRect(x, y, t, t); }
+    else if (patron === 'aros') for (let r = Math.hypot(w, h) / 2, i = 0; r > 0; r -= 3 * px, i++) { c.fillStyle = i % 2 ? '#00000000' : 'rgba(0,0,0,0.13)'; c.globalCompositeOperation = 'source-over'; if (i % 2 === 0) { c.beginPath(); c.arc(w / 2, h / 2, r, 0, Math.PI * 2); c.arc(w / 2, h / 2, Math.max(0, r - 3 * px), 0, Math.PI * 2, true); c.fill(); } }
+    else if (patron === 'diagonal') { c.save(); c.translate(w / 2, h / 2); c.rotate(Math.PI / 4); for (let i = 0, x = -w; x < w; x += t, i++) { c.fillStyle = i % 2 ? claro : oscuro; c.fillRect(x, -w, t, w * 2); } c.restore(); }
+    else { const a = patron === 'anchas' ? 7 * px : t; for (let i = 0, x = 0; x < w; x += a, i++) { c.fillStyle = i % 2 ? claro : oscuro; c.fillRect(x, 0, a, h); } }
     for (let i = 0; i < 70000; i++) {
       const v = Math.random();
       c.fillStyle = v < 0.5 ? `rgba(18,48,14,${0.1 + v * 0.12})` : `rgba(150,195,95,${(v - 0.5) * 0.14})`;
@@ -85,7 +132,9 @@ function cesped(escena) {
     }
     c.beginPath(); c.arc(X(0), Y(0), 0.2 * px, 0, Math.PI * 2); c.fill();
   });
-  const suelo = new THREE.Mesh(new THREE.PlaneGeometry(ancho, alto), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92 }));
+  const tex = cespedes['franjas|#3d7a33'] = hacer('franjas', '#3d7a33');
+  hacerCesped = hacer;
+  const suelo = suelo3d = new THREE.Mesh(new THREE.PlaneGeometry(ancho, alto), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92 }));
   suelo.rotation.x = -Math.PI / 2; suelo.receiveShadow = true; suelo.name = 'cesped';
   escena.add(suelo);
   const pista = new THREE.Mesh(new THREE.PlaneGeometry(300, 240), new THREE.MeshStandardMaterial({ color: '#3a4639', roughness: 1 }));
@@ -160,37 +209,75 @@ function crearVallas(escena) {
   };
   PATROCINADORES.forEach((p, i) => { fila(i); if (p.logo) logo(p.logo).then((img) => { fila(i, img); refrescar(); }).catch(() => {}); });
 
-  const caja = new THREE.MeshStandardMaterial({ color: '#12161c', roughness: 0.7, metalness: 0.3 });
-  const tramo = 4, alto = 1.15;
-  const vallas = [];
+  // Todas las vallas son UNA malla: cada panel es un rectángulo cuyo UV ya apunta a su marca en el
+  // atlas, y la rotación de marcas se hace moviendo el offset de una sola textura.
+  tex.repeat.set(1, 1);
+  const tramo = 4, alto = 1.15, pos = [], uv = [], cajas = [];
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  let n = 0;
   const poner = (x, z, ry) => {
-    const t = tex.clone(); t.needsUpdate = true; t.repeat.set(1, 1 / N);
-    texturas.push(t);
-    const m = new THREE.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.7, roughness: 0.45 });
-    const v = new THREE.Mesh(new THREE.BoxGeometry(tramo - 0.06, alto, 0.16), [caja, caja, caja, caja, m, caja]);
-    v.position.set(x, alto / 2 + 0.06, z); v.rotation.y = ry; v.castShadow = true;
-    escena.add(v);
-    vallas.push({ t, base: vallas.length });
+    m4.compose(new THREE.Vector3(x, alto / 2 + 0.06, z), q.setFromAxisAngle(Y, ry), new THREE.Vector3(1, 1, 1));
+    const w = (tramo - 0.06) / 2, h = alto / 2, v0 = 1 - (n + 1) / N, v1 = 1 - n / N;
+    for (const [px, py, u, vv] of [[-w, -h, 0, v0], [w, -h, 1, v0], [w, h, 1, v1], [-w, -h, 0, v0], [w, h, 1, v1], [-w, h, 0, v1]]) {
+      v.set(px, py, 0.085).applyMatrix4(m4); pos.push(v.x, v.y, v.z); uv.push(u, vv);
+    }
+    const c = new THREE.Mesh(new THREE.BoxGeometry(tramo - 0.06, alto, 0.16), caja); c.applyMatrix4(m4); c.castShadow = true; escena.add(c);
+    n++;
   };
+  const caja = new THREE.MeshStandardMaterial({ color: '#12161c', roughness: 0.7, metalness: 0.3 });
   for (const s of [-1, 1]) {
     for (let x = -L / 2 - 4 + tramo / 2; x < L / 2 + 4; x += tramo) poner(x, s * (W / 2 + 2.8), s > 0 ? Math.PI : 0);
     for (let z = -W / 2 + tramo / 2 - 1; z < W / 2 + 1; z += tramo) poner(s * (L / 2 + 3.6), z, s > 0 ? -Math.PI / 2 : Math.PI / 2);
   }
-  // zócalo oscuro continuo bajo las vallas
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  escena.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.7, roughness: 0.45 })));
   let reloj = 0;
   const colocar = () => {
     const ciclo = 7, paso = Math.floor(reloj / ciclo), f = reloj / ciclo - paso;
     const desliza = f > 0.92 ? (f - 0.92) / 0.08 : 0, suave = desliza * desliza * (3 - 2 * desliza);
-    for (const v of vallas) { const idx = (v.base + paso) % N + suave; v.t.offset.y = 1 - (idx + 1) / N; }
+    tex.offset.y = -((paso % N) + suave) / N;
   };
   colocar();
   return { actualizar(dt) { reloj += dt; colocar(); } };
 }
 
+// Junta en una sola malla todas las piezas fijas que comparten material (escalones, torres, postes…).
+// Menos mallas = menos llamadas de dibujo, que es lo que más pesa en una PC modesta.
+function agruparFijas(escena) {
+  escena.updateMatrixWorld(true);
+  const grupos = new Map();
+  escena.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !o.geometry.attributes.uv || !o.geometry.attributes.normal || o.name || o.renderOrder) return;
+    const k = `${o.material.uuid}|${o.castShadow}|${o.receiveShadow}`;
+    (grupos.get(k) || grupos.set(k, []).get(k)).push(o);
+  });
+  const v = new THREE.Vector3(), nm = new THREE.Matrix3();
+  for (const lista of grupos.values()) {
+    if (lista.length < 2) continue;
+    const pos = [], nor = [], uv = [];
+    for (const o of lista) {
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, P = g.attributes.position, Nn = g.attributes.normal, U = g.attributes.uv;
+      nm.getNormalMatrix(o.matrixWorld);
+      for (let i = 0; i < P.count; i++) {
+        v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); pos.push(v.x, v.y, v.z);
+        v.fromBufferAttribute(Nn, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z);
+        uv.push(U.getX(i), U.getY(i));
+      }
+      o.parent.remove(o);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    const m = new THREE.Mesh(g, lista[0].material); m.castShadow = lista[0].castShadow; m.receiveShadow = lista[0].receiveShadow;
+    escena.add(m);
+  }
+}
+
 // Tribunas escalonadas con público (instancias) que salta cuando hay gol.
 function tribunas(escena) {
-  const hormigon = new THREE.MeshStandardMaterial({ color: '#69727c', roughness: 0.95 });
-  const techo = new THREE.MeshStandardMaterial({ color: '#d0d5da', roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide });
+  const hormigon = matHormigon = new THREE.MeshStandardMaterial({ color: '#69727c', roughness: 0.95 });
+  const techo = matTecho = new THREE.MeshStandardMaterial({ color: '#d0d5da', roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide });
   const personas = [];
   const tribuna = ({ largo, prof, alto, x, z, ry, gente = true }) => {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
@@ -217,7 +304,8 @@ function tribunas(escena) {
 
   const n = personas.length;
   const cuerpo = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.55, 0.3), new THREE.MeshStandardMaterial({ roughness: 0.9 }), n);
-  const cabeza = new THREE.InstancedMesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshStandardMaterial({ roughness: 0.8 }), n);
+  const cabeza = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.13, 0),   // 20 triángulos: de lejos se ve igual que una esfera
+    new THREE.MeshStandardMaterial({ roughness: 0.8 }), n);
   const colores = ['#1b3f8f', '#f2b705', '#c8262c', '#f4f4f0', '#17874a', '#6a3fa0', '#36a9e1', '#222831', '#ff7f11'];
   const pieles = ['#f1c9a5', '#c98e62', '#8d5a3b', '#e0ac85'];
   const c = new THREE.Color(), m = new THREE.Matrix4(), v = new THREE.Vector3();
@@ -237,11 +325,19 @@ function tribunas(escena) {
   ubicar(0, 0);
   escena.add(cuerpo, cabeza);
   const pub = { euforia: 0, t: 0, n };
+  // La hinchada se viste con los colores de los equipos (sobre todo del local)
+  pub.colorear = (paleta) => {
+    personas.forEach((p, i) => { const r = Math.abs(Math.sin(i * 12.9898 + 4.1) * 43758.5453) % 1; cuerpo.setColorAt(i, c.set(paleta[(r * paleta.length) | 0])); });
+    cuerpo.instanceColor.needsUpdate = true;
+  };
   pub.festejar = (seg = 4) => { pub.euforia = 1; pub.hasta = pub.t + seg; };
   pub.actualizar = (dt) => {
     pub.t += dt;
     if (pub.euforia <= 0) return;
     if (pub.t > pub.hasta) pub.euforia = Math.max(0, pub.euforia - dt * 0.8);
+    // Modo ligero: toda la tribuna salta junta (un solo movimiento en vez de miles de matrices)
+    if (pub.simple) { cuerpo.position.y = cabeza.position.y = Math.abs(Math.sin(pub.t * 8)) * 0.28 * pub.euforia; return; }
+    cuerpo.position.y = cabeza.position.y = 0;
     ubicar(pub.euforia, pub.t);
   };
   return pub;
@@ -249,7 +345,7 @@ function tribunas(escena) {
 
 function torres(escena) {
   const metal = new THREE.MeshStandardMaterial({ color: '#7d868f', roughness: 0.5, metalness: 0.5 });
-  const foco = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff6dc', emissiveIntensity: 1.2 });
+  const foco = matFoco = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff6dc', emissiveIntensity: 1.2 });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const g = new THREE.Group();
     const poste = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.6, 30, 10), metal); poste.position.y = 15; g.add(poste);

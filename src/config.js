@@ -28,20 +28,20 @@ export const FORMACION = [
 
 // Equipos originales de la Copa Arena. ata/def/vel/arq de 60 a 95.
 export const EQUIPOS = [
-  { id: 'con', nombre: 'Cóndores', corto: 'CON', camiseta: '#1b3f8f', detalle: '#f2c14e', short: '#0f234f', medias: '#1b3f8f', piel: 0, ata: 84, def: 80, vel: 78, arq: 82 },
-  { id: 'jag', nombre: 'Jaguares', corto: 'JAG', camiseta: '#f2b705', detalle: '#1a1a1a', short: '#1a1a1a', medias: '#f2b705', piel: 1, ata: 88, def: 72, vel: 86, arq: 74 },
-  { id: 'tib', nombre: 'Tiburones', corto: 'TIB', camiseta: '#36a9e1', detalle: '#ffffff', short: '#ffffff', medias: '#36a9e1', piel: 2, ata: 76, def: 84, vel: 80, arq: 86 },
-  { id: 'vol', nombre: 'Volcanes', corto: 'VOL', camiseta: '#c8262c', detalle: '#111111', short: '#111111', medias: '#c8262c', piel: 3, ata: 86, def: 76, vel: 82, arq: 76 },
-  { id: 'hal', nombre: 'Halcones', corto: 'HAL', camiseta: '#f4f4f0', detalle: '#c8262c', short: '#c8262c', medias: '#f4f4f0', piel: 0, ata: 78, def: 82, vel: 84, arq: 80 },
-  { id: 'pum', nombre: 'Pumas', corto: 'PUM', camiseta: '#6a3fa0', detalle: '#f2c14e', short: '#2b1747', medias: '#6a3fa0', piel: 1, ata: 80, def: 78, vel: 76, arq: 84 },
-  { id: 'tor', nombre: 'Tormenta', corto: 'TOR', camiseta: '#2f3640', detalle: '#c6f24e', short: '#2f3640', medias: '#c6f24e', piel: 2, ata: 82, def: 86, vel: 74, arq: 78 },
-  { id: 'esm', nombre: 'Esmeralda', corto: 'ESM', camiseta: '#17874a', detalle: '#ffffff', short: '#ffffff', medias: '#17874a', piel: 3, ata: 74, def: 80, vel: 88, arq: 82 },
+  { id: 'con', diseno: 'banda', nombre: 'Cóndores', corto: 'CON', camiseta: '#1b3f8f', detalle: '#f2c14e', short: '#0f234f', medias: '#1b3f8f', piel: 0, ata: 84, def: 80, vel: 78, arq: 82 },
+  { id: 'jag', diseno: 'rayas', nombre: 'Jaguares', corto: 'JAG', camiseta: '#f2b705', detalle: '#1a1a1a', short: '#1a1a1a', medias: '#f2b705', piel: 1, ata: 88, def: 72, vel: 86, arq: 74 },
+  { id: 'tib', diseno: 'mangas', nombre: 'Tiburones', corto: 'TIB', camiseta: '#36a9e1', detalle: '#ffffff', short: '#ffffff', medias: '#36a9e1', piel: 2, ata: 76, def: 84, vel: 80, arq: 86 },
+  { id: 'vol', diseno: 'mitades', nombre: 'Volcanes', corto: 'VOL', camiseta: '#c8262c', detalle: '#111111', short: '#111111', medias: '#c8262c', piel: 3, ata: 86, def: 76, vel: 82, arq: 76 },
+  { id: 'hal', diseno: 'banda', nombre: 'Halcones', corto: 'HAL', camiseta: '#f4f4f0', detalle: '#c8262c', short: '#c8262c', medias: '#f4f4f0', piel: 0, ata: 78, def: 82, vel: 84, arq: 80 },
+  { id: 'pum', diseno: 'rayas', nombre: 'Pumas', corto: 'PUM', camiseta: '#6a3fa0', detalle: '#f2c14e', short: '#2b1747', medias: '#6a3fa0', piel: 1, ata: 80, def: 78, vel: 76, arq: 84 },
+  { id: 'tor', diseno: 'mangas', nombre: 'Tormenta', corto: 'TOR', camiseta: '#2f3640', detalle: '#c6f24e', short: '#2f3640', medias: '#c6f24e', piel: 2, ata: 82, def: 86, vel: 74, arq: 78 },
+  { id: 'esm', diseno: 'rayas', nombre: 'Esmeralda', corto: 'ESM', camiseta: '#17874a', detalle: '#ffffff', short: '#ffffff', medias: '#17874a', piel: 3, ata: 74, def: 80, vel: 88, arq: 82 },
 ];
 
 // Uniformes del homenaje «El penal de Baggio» (Pasadena, 1994).
 export const BAGGIO = {
   azul: { id: 'ita', nombre: 'Italia', corto: 'ITA', camiseta: '#1f4fa8', detalle: '#ffffff', short: '#ffffff', medias: '#1f4fa8', piel: 0, ata: 90, def: 90, vel: 80, arq: 88 },
-  amarillo: { id: 'bra', nombre: 'Brasil', corto: 'BRA', camiseta: '#f6d32d', detalle: '#1d8a43', short: '#1d4fa0', medias: '#ffffff', piel: 2, ata: 90, def: 86, vel: 84, arq: 88 },
+  amarillo: { id: 'bra', diseno: 'mangas', nombre: 'Brasil', corto: 'BRA', camiseta: '#f6d32d', detalle: '#1d8a43', short: '#1d4fa0', medias: '#ffffff', piel: 2, ata: 90, def: 86, vel: 84, arq: 88 },
 };
 
 // Logos de los patrocinadores: un archivo por marca.
@@ -80,3 +80,16 @@ export const NARRADOR = {
   baggio: ['audio/baggio.mp3'],
   campeon: ['audio/campeon.mp3'],
 };
+
+
+// Sedes de la Copa Arena. Cada una tiene su hora del día, su corte de césped, el color de sus
+// tribunas y si tiene techo. «casa» dice qué equipos juegan ahí de local.
+export const ESTADIOS = {
+  arena: { nombre: 'Arena JMD', ciudad: 'Lima', ambiente: 'dia', cesped: 'franjas', tono: '#3d7a33', techo: true, hormigon: '#69727c', casa: [] },
+  caldera: { nombre: 'La Caldera', ciudad: 'Arequipa', ambiente: 'tarde', cesped: 'bandas', tono: '#467a2e', techo: false, hormigon: '#8a5f4c', casa: ['vol', 'jag'] },
+  puerto: { nombre: 'Estadio del Puerto', ciudad: 'Callao', ambiente: 'dia', cesped: 'damero', tono: '#3a7d3a', techo: false, hormigon: '#8fa3b5', casa: ['tib', 'tor'] },
+  nido: { nombre: 'Nido del Cóndor', ciudad: 'Cusco', ambiente: 'tarde', cesped: 'aros', tono: '#3f7f38', techo: true, hormigon: '#5b6470', casa: ['con', 'hal'] },
+  fortaleza: { nombre: 'Fortaleza Esmeralda', ciudad: 'Iquitos', ambiente: 'noche', cesped: 'diagonal', tono: '#2f7436', techo: true, hormigon: '#3f5247', casa: ['esm', 'pum'] },
+  coliseo: { nombre: 'Coliseo de la Copa', ciudad: 'Lima', ambiente: 'noche', cesped: 'anchas', tono: '#357a35', techo: true, hormigon: '#2b3240', casa: [] },
+};
+export const casaDe = (id) => Object.keys(ESTADIOS).find((k) => ESTADIOS[k].casa.includes(id)) || 'arena';
